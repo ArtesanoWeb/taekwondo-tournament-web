@@ -20,25 +20,30 @@ test("un torneo en curso: categorías, llave en vivo y detalle de un combate", a
   await page.getByRole("link", { name: /Cadete · 41\.1–45 kg/ }).click();
   await expect(page.getByText("Combate en curso").first()).toBeVisible();
 
-  // The first match was won without a fight (its blue athlete didn't show up at the weigh-in).
-  const firstMatch = page.getByRole("button", { name: /^Ver combate:/ });
-  await firstMatch.first().click();
-  await expect(page.getByRole("dialog")).toContainText("Ganado sin pelear");
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Cerrar" })
-    .click();
-
-  // The second one was fought: its detail lists the rounds.
-  await firstMatch.nth(1).click();
+  // The draw is random, so the matches are opened one by one: one was won without a fight (its
+  // rival didn't show up at the weigh-in) and the others played lists their rounds.
+  const matches = page.getByRole("button", { name: /^Ver combate:/ });
   const detail = page.getByRole("dialog");
-  await expect(detail.getByText("Finalizado")).toBeVisible();
-  await expect(
-    detail.getByRole("rowheader", { name: "Round 1" }),
-  ).toBeVisible();
-  await expect(detail.getByText(/^Ganó .+, \d rounds a \d\.$/)).toBeVisible();
-  await detail.getByRole("button", { name: "Cerrar" }).click();
-  await expect(detail).toBeHidden();
+  let walkovers = 0;
+  let fought = 0;
+  for (let i = 0; i < (await matches.count()); i++) {
+    await matches.nth(i).click();
+    await expect(detail).toBeVisible();
+    if ((await detail.textContent())?.includes("Ganado sin pelear")) {
+      walkovers += 1;
+    } else if (
+      await detail.getByRole("rowheader", { name: "Round 1" }).isVisible()
+    ) {
+      await expect(
+        detail.getByText(/^Ganó .+, \d rounds a \d\.$/),
+      ).toBeVisible();
+      fought += 1;
+    }
+    await detail.getByRole("button", { name: "Cerrar" }).click();
+    await expect(detail).toBeHidden();
+  }
+  expect(walkovers).toBe(1);
+  expect(fought).toBeGreaterThan(0);
 });
 
 test("un torneo finalizado: podio y ranking de clubes", async ({ page }) => {
