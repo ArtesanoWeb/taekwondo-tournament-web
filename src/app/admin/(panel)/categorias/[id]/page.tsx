@@ -78,6 +78,12 @@ async function AdminCategory({
       registration.athlete.club.name,
     ]),
   );
+  const grades = Object.fromEntries(
+    registrations.data.map((registration) => [
+      registration.athlete_id,
+      registration.athlete.grade,
+    ]),
+  );
 
   // The whole roster is only needed while athletes can still be registered.
   const athletes = canWithdraw(status)
@@ -134,10 +140,15 @@ async function AdminCategory({
               <ScoringBracket
                 bracket={bracket.data}
                 clubs={clubs}
+                grades={grades}
                 roundsToWin={category.data.rounds_to_win}
               />
             ) : (
-              <BracketView bracket={bracket.data} clubs={clubs} />
+              <BracketView
+                bracket={bracket.data}
+                clubs={clubs}
+                grades={grades}
+              />
             )
           ) : (
             <p className="rounded-lg border border-dashed border-zinc-300 p-6 text-center text-zinc-600 dark:border-zinc-700 dark:text-zinc-400">

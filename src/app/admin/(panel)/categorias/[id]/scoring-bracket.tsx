@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { BracketView } from "@/components/bracket-view";
-import type { Bracket, Match } from "@/lib/api/types";
+import type { Bracket, Grade, Match } from "@/lib/api/types";
 import { groupRounds, matchesToScore } from "@/lib/bracket";
 
 import { MatchScoreForm } from "./match-score-form";
@@ -12,6 +12,7 @@ type ScoringBracketProps = {
   bracket: Bracket;
   roundsToWin: number;
   clubs: Record<number, string>;
+  grades: Record<number, Grade>;
 };
 
 /** The bracket as the main screen of a live category: tapping a ready match opens its scoring. */
@@ -19,6 +20,7 @@ export function ScoringBracket({
   bracket,
   roundsToWin,
   clubs,
+  grades,
 }: ScoringBracketProps) {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const ready = matchesToScore(bracket.matches);
@@ -40,6 +42,7 @@ export function ScoringBracket({
       <BracketView
         bracket={bracket}
         clubs={clubs}
+        grades={grades}
         selectableIds={new Set(ready.map((match) => match.id))}
         onSelectMatch={setSelectedId}
       />
