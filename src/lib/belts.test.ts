@@ -10,7 +10,7 @@ describe("gradeBelts", () => {
     expect(gradeBelts.dan).toEqual({ color: "black" });
   });
 
-  it("gives the grades in between the next solid color as their lower half", () => {
+  it("gives the grades in between the next solid color as their upper half", () => {
     const grades = Object.keys(gradeLabels) as (keyof typeof gradeBelts)[];
     grades.forEach((grade, index) => {
       const { half } = gradeBelts[grade];
