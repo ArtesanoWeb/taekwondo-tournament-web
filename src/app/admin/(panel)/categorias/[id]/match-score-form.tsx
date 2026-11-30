@@ -186,13 +186,16 @@ function PointsInput({
 }: PointsInputProps) {
   return (
     <label className="flex min-w-0 flex-col justify-between gap-2">
-      <span className="flex items-center gap-2 text-sm">
+      <span className="flex items-start gap-2 text-sm">
         <span
           aria-hidden
-          className={`h-8 w-1.5 shrink-0 rounded-sm ${color === "red" ? "bg-hong" : "bg-chung"}`}
+          className={`mt-0.5 h-8 w-1.5 shrink-0 rounded-sm ${color === "red" ? "bg-hong" : "bg-chung"}`}
         />
         <span className="flex min-w-0 flex-col">
-          <span className="line-clamp-2 font-medium break-words">{name}</span>
+          {/* Always two lines tall, so a long name doesn't push its side lower than the other. */}
+          <span className="line-clamp-2 min-h-[2lh] font-medium break-words">
+            {name}
+          </span>
           <span className="text-xs text-zinc-500">
             {color === "red" ? "Rojo" : "Azul"} · {roundsWon}{" "}
             {roundsWon === 1 ? "round ganado" : "rounds ganados"}
