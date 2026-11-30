@@ -10,9 +10,9 @@ import {
   getRegistrants,
   getTournament,
 } from "@/lib/api/public";
-import { formatAgeRange } from "@/lib/categories";
+import { formatAgeRange, gradeGroupLabel } from "@/lib/categories";
 import { formatDateTime } from "@/lib/format";
-import { beltGroupLabels, genderLabels } from "@/lib/labels";
+import { genderLabels } from "@/lib/labels";
 import type { Registrant } from "@/lib/api/types";
 
 export async function CategoryBracket({
@@ -54,8 +54,8 @@ export async function CategoryBracket({
               {genderLabels[category.data.gender]}
               {" · "}
               {formatAgeRange(category.data.min_age, category.data.max_age)}
-              {" · "}
-              {beltGroupLabels[category.data.belt_group]}
+              {gradeGroupLabel(category.data) &&
+                ` · ${gradeGroupLabel(category.data)}`}
             </p>
             {inProgress && <LiveRefresh updatedAt={updatedAt} />}
           </div>

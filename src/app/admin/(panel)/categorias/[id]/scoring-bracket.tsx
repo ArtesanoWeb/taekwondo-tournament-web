@@ -64,7 +64,7 @@ function ScoreDialog({
   roundsToWin,
   onClose,
 }: {
-  categoryId: number;
+  categoryId: number | null;
   match: Match;
   roundName: string;
   roundsToWin: number;

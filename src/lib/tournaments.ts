@@ -1,4 +1,11 @@
-import type { Tournament } from "@/lib/api/types";
+import type { Tournament, TournamentStatus } from "@/lib/api/types";
+
+/** From the weigh-in on, the public can see who is registered (before, the API answers 403). */
+export function registrantsArePublic(status: TournamentStatus): boolean {
+  return (
+    status === "weigh_in" || status === "in_progress" || status === "finished"
+  );
+}
 
 export function sortByMostRecent(tournaments: Tournament[]): Tournament[] {
   return tournaments.toSorted((a, b) => b.date.localeCompare(a.date));

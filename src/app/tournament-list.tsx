@@ -72,7 +72,7 @@ async function fetchLiveStats(
 ): Promise<Map<number, BracketStats | null>> {
   const entries = await Promise.all(
     tournaments.map(async (tournament) => {
-      const categories = await getCategories(tournament.id);
+      const categories = await getCategories(tournament.id, true);
       if (!categories.ok) return null;
       // Only the drawn ones: the others have no bracket to ask for.
       const brackets = await Promise.all(

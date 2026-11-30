@@ -7,31 +7,6 @@ import { categoryTag, PUBLIC_TAG } from "@/lib/api/tags";
 import { parseRoundPoints } from "@/lib/scoring";
 import { adminAttempt, getAdminApi } from "@/lib/session";
 
-export type GenerateBracketState = { error?: string };
-
-export async function generateBracket(
-  _previous: GenerateBracketState,
-  formData: FormData,
-): Promise<GenerateBracketState> {
-  const categoryId = Number(formData.get("categoryId"));
-  if (!Number.isInteger(categoryId)) {
-    return { error: "No se pudo identificar la categoría." };
-  }
-
-  const api = await getAdminApi();
-  const result = await adminAttempt(
-    api.POST("/api/v1/categories/{category_id}/bracket", {
-      params: { path: { category_id: categoryId } },
-    }),
-  );
-  if (!result.ok) return { error: result.error.message };
-
-  // `has_bracket` changes in the tournament's category list too.
-  updateTag(PUBLIC_TAG);
-  refresh();
-  return {};
-}
-
 export type RegisterState = {
   /** Who was just registered, so the admin sees it and can keep going. */
   registeredId?: number;
@@ -120,7 +95,8 @@ export async function addRound(
   const red = String(formData.get("red") ?? "");
   const blue = String(formData.get("blue") ?? "");
   const matchId = Number(formData.get("matchId"));
-  const categoryId = Number(formData.get("categoryId"));
+  // Empty in an exhibition bracket, which has no category: `Number("")` would be 0.
+  const categoryId = Number(formData.get("categoryId") || Number.NaN);
   const roundNumber = Number(formData.get("roundNumber"));
   if (!Number.isInteger(matchId) || !Number.isInteger(roundNumber)) {
     return { error: "No se pudo identificar el combate.", red, blue };

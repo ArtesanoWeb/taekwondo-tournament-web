@@ -109,11 +109,12 @@ export function parseAthleteForm(
   if (!isGrade(grade)) {
     return { ok: false, error: "El grado no es válido." };
   }
-  const weight = /^\d+(\.\d+)?$/.test(weightText) ? Number(weightText) : NaN;
+  // One decimal at most, like the API (422 with 48.05).
+  const weight = /^\d+(\.\d)?$/.test(weightText) ? Number(weightText) : NaN;
   if (!(weight > 0 && weight <= MAX_WEIGHT_KG)) {
     return {
       ok: false,
-      error: `El peso debe ser un número mayor que 0 y de hasta ${MAX_WEIGHT_KG} kg.`,
+      error: `El peso debe ser un número mayor que 0 y de hasta ${MAX_WEIGHT_KG} kg, con un decimal como máximo.`,
     };
   }
   if (!/^\d+$/.test(clubId)) {

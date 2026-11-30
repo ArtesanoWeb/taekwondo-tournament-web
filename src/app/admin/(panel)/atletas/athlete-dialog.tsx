@@ -130,6 +130,7 @@ function AthleteDialog({ athlete, clubs, onClose }: AthleteDialogProps) {
             <input
               name="name"
               required
+              maxLength={120}
               autoComplete="off"
               defaultValue={values.name}
               className={inputClass}

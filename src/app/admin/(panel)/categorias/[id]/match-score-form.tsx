@@ -17,8 +17,8 @@ import { parseRoundPoints, type RoundPoints } from "@/lib/scoring";
 import { addRound, type RoundState } from "./actions";
 
 type MatchScoreFormProps = {
-  /** Sent along so the action can refresh that category on the public site. */
-  categoryId: number;
+  /** Sent along so the action can refresh that category on the public site. Null in an exhibition bracket. */
+  categoryId: number | null;
   match: Match;
   roundName: string;
   roundsToWin: number;
@@ -78,7 +78,7 @@ export function MatchScoreForm({
 
   return (
     <form ref={formRef} action={formAction} className="flex flex-col gap-4">
-      <input type="hidden" name="categoryId" value={categoryId} />
+      <input type="hidden" name="categoryId" value={categoryId ?? ""} />
       <input type="hidden" name="matchId" value={match.id} />
       <input type="hidden" name="roundNumber" value={nextRound} />
       <div className="flex items-baseline justify-between gap-3 text-sm">

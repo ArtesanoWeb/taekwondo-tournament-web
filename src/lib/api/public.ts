@@ -58,14 +58,25 @@ export async function getTournament(id: number): Promise<Loaded<Tournament>> {
   );
 }
 
+/**
+ * A tournament's categories. Every tournament comes with the ~200 of its structure, most of them
+ * empty: `withRegistrants` asks only for those with someone registered, which the API answers
+ * from the weigh-in on (403 before, see `registrantsArePublic`).
+ */
 export async function getCategories(
   tournamentId: number,
+  withRegistrants = false,
 ): Promise<Loaded<Category[]>> {
   "use cache";
   cacheTag(PUBLIC_TAG);
   return load(
     api.GET("/api/v1/categories", {
-      params: { query: { tournament_id: tournamentId } },
+      params: {
+        query: {
+          tournament_id: tournamentId,
+          ...(withRegistrants && { has_registrants: true }),
+        },
+      },
     }),
   );
 }

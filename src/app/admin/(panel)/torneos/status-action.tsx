@@ -10,12 +10,12 @@ import type { Tournament } from "@/lib/api/types";
 import { changeTournamentStatus, type StatusActionState } from "./actions";
 
 const actions = {
-  draft: {
+  weigh_in: {
     action: "start",
-    label: "Cerrar inscripciones e iniciar torneo",
+    label: "Cerrar el pesaje e iniciar torneo",
     pendingLabel: "Iniciando…",
     consequence:
-      "Ya no se podrá inscribir a nadie más ni crear categorías, y se podrán generar las llaves.",
+      "Se sortean las llaves de todas las categorías, y quien no se pesó queda como no presentado.",
     confirm: "Sí, cerrar e iniciar",
   },
   in_progress: {
@@ -34,7 +34,10 @@ export function StatusAction({ tournament }: { tournament: Tournament }) {
   >(changeTournamentStatus, {});
   const dialogRef = useRef<HTMLDialogElement>(null);
 
-  if (tournament.status === "finished") return null;
+  // Opening the registration and moving to the weigh-in come with #149.
+  if (tournament.status !== "weigh_in" && tournament.status !== "in_progress") {
+    return null;
+  }
   const copy = actions[tournament.status];
 
   return (

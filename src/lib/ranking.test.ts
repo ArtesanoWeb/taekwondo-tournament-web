@@ -12,6 +12,8 @@ const match = (overrides: Partial<Match>): Match => ({
   athlete_red_name: null,
   athlete_blue_id: null,
   athlete_blue_name: null,
+  athlete_red_disqualified: false,
+  athlete_blue_disqualified: false,
   winner_id: null,
   winner_name: null,
   next_match_id: null,

@@ -10,9 +10,14 @@ import { TournamentStatusBadge } from "@/components/tournament-status-badge";
 import { getBracket, getCategories, getTournament } from "@/lib/api/public";
 import type { Category } from "@/lib/api/types";
 import { type BracketStats, bracketStats } from "@/lib/bracket";
-import { formatAgeRange, groupByGender } from "@/lib/categories";
+import {
+  formatAgeRange,
+  gradeGroupLabel,
+  groupByGender,
+} from "@/lib/categories";
+import { registrantsArePublic } from "@/lib/tournaments";
 import { formatDate } from "@/lib/format";
-import { beltGroupLabels, genderLabels } from "@/lib/labels";
+import { genderLabels } from "@/lib/labels";
 
 export async function TournamentDetail({
   params,
@@ -23,15 +28,16 @@ export async function TournamentDetail({
   if (!/^\d+$/.test(id)) notFound();
   const tournamentId = Number(id);
 
-  const [tournament, categories] = await Promise.all([
-    getTournament(tournamentId),
-    getCategories(tournamentId),
-  ]);
-
+  const tournament = await getTournament(tournamentId);
   if (!tournament.ok) {
     if (tournament.error.status === 404) notFound();
     return <ErrorNotice message={tournament.error.message} />;
   }
+  // Once registrants are public, only the categories with someone in them.
+  const categories = await getCategories(
+    tournamentId,
+    registrantsArePublic(tournament.data.status),
+  );
 
   // Only while it's being played, and from the brackets: the API doesn't publish registrations.
   const stats =
@@ -138,8 +144,8 @@ function CategoryGroups({
                   </span>
                   <span className="text-sm text-zinc-600 dark:text-zinc-400">
                     {formatAgeRange(category.min_age, category.max_age)}
-                    {" · "}
-                    {beltGroupLabels[category.belt_group]}
+                    {gradeGroupLabel(category) &&
+                      ` · ${gradeGroupLabel(category)}`}
                   </span>
                 </div>
                 {categoryStats !== undefined && (

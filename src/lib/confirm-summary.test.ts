@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   athleteSummary,
-  categorySummary,
   clubSummary,
   registrationSummary,
   tournamentSummary,
@@ -70,30 +69,6 @@ describe("clubSummary", () => {
     ]);
     expect(clubSummary("Halcones", "Halcones")).toEqual([
       { label: "Nombre", value: "Halcones" },
-    ]);
-  });
-});
-
-describe("categorySummary", () => {
-  it("joins the names with their ranges", () => {
-    expect(
-      categorySummary({
-        gender: "male",
-        ageLabel: "Cadete",
-        minAge: "12",
-        maxAge: "14",
-        beltGroup: "color",
-        weightLabel: "Hasta 45kg",
-        minWeight: "",
-        maxWeight: "45",
-        roundsToWin: "2",
-      }).map((row) => row.value),
-    ).toEqual([
-      "Masculino",
-      "Cadete · 12 a 14 años",
-      "Cinturón de color",
-      "Hasta 45kg · hasta 45 kg",
-      "2",
     ]);
   });
 });
