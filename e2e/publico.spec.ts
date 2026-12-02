@@ -54,9 +54,8 @@ test("un torneo finalizado: podio y ranking de clubes", async ({ page }) => {
 
   await page.goBack();
   await page.getByRole("link", { name: /Ranking de clubes/ }).click();
-  await expect(
-    page.getByText("Con la única categoría del torneo."),
-  ).toBeVisible();
+  await expect(page.getByText("Ranking final del torneo.")).toBeVisible();
+  await expect(page.getByText(/^Puntos: Oro 7 · Plata 3/)).toBeVisible();
   const clubs = page.getByRole("listitem").filter({ hasText: "puntos" });
   await expect(clubs.first()).toContainText("7");
 });

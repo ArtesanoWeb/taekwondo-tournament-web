@@ -115,6 +115,22 @@ test.describe("ciclo de un torneo en el admin", () => {
     expect(created.ok()).toBe(true);
   });
 
+  test("cambiar los puntos del ranking en preparación", async ({ page }) => {
+    await page.goto(`/admin/torneos/${tournamentId}`);
+    const card = page.getByRole("region", {
+      name: "Puntos del ranking de clubes",
+    });
+    await card.getByRole("button", { name: "Editar" }).click();
+    const form = page.getByRole("dialog", { name: "Cambiar los puntos" });
+    await form.getByRole("textbox", { name: /^Oro/ }).fill("10");
+    await form.getByRole("button", { name: "Guardar" }).click();
+    const confirm = page.getByRole("dialog", { name: "¿Guardar los puntos?" });
+    await expect(confirm).toContainText("10");
+    await confirm.getByRole("button", { name: "Sí, guardar" }).click();
+    await expect(form).toBeHidden();
+    await expect(card.getByRole("definition").first()).toHaveText("10");
+  });
+
   test("fijar la fecha límite y abrir las inscripciones", async ({ page }) => {
     await page.goto(`/admin/torneos/${tournamentId}`);
     // Without a deadline the registration can't be opened.
@@ -307,5 +323,15 @@ test.describe("ciclo de un torneo en el admin", () => {
     // The visitor's page refreshes itself (every 5 s) and the admin's save cleared the cache.
     await expect(visitor.getByText("Campeón")).toBeVisible({ timeout: 20_000 });
     await expect(visitor.getByText("Combate en curso")).toHaveCount(0);
+  });
+
+  test("el ranking usa los puntos del torneo", async ({ page }) => {
+    await page.goto(`/torneos/${tournamentId}/ranking`);
+    await expect(page.getByText(/^Puntos: Oro 10 · Plata 3/)).toBeVisible();
+    // The champion's club got the 10 of a gold; the other one, the 3 of a silver.
+    const clubs = page.getByRole("listitem").filter({ hasText: "puntos" });
+    await expect(clubs).toHaveCount(2);
+    await expect(clubs.first()).toContainText("10");
+    await expect(clubs.last()).toContainText("3");
   });
 });

@@ -37,10 +37,10 @@ export async function TournamentRankingView({
           </div>
         }
       />
-      {ranking ? (
-        <ClubRanking ranking={ranking} showTitle={false} />
+      {ranking.ok ? (
+        <ClubRanking ranking={ranking.data} showTitle={false} />
       ) : (
-        <ErrorNotice message="No se pudieron leer las categorías del torneo." />
+        <ErrorNotice message={ranking.error.message} />
       )}
     </>
   );

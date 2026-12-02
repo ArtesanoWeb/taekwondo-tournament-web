@@ -2,9 +2,14 @@
 
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
-import type { Bracket, Grade, Match } from "@/lib/api/types";
+import type {
+  Bracket,
+  CategoryPodium,
+  Grade,
+  Match,
+  PodiumAthlete,
+} from "@/lib/api/types";
 import {
-  podium,
   currentRoundIndex,
   groupRounds,
   hasMatchDetail,
@@ -30,10 +35,13 @@ export function BracketView({
   selectableIds,
   onSelectMatch,
   detailActions,
+  podium,
   clubs = {},
   grades,
 }: {
   bracket: Bracket;
+  /** The category's medals as the API decides them; shown once there's a champion. */
+  podium?: CategoryPodium | null;
   /** Each athlete's club by athlete id, shown under the names. The bracket only has names. */
   clubs?: Record<number, string>;
   /** Each athlete's grade by athlete id, for the match detail. Only the admin has it. */
@@ -54,7 +62,6 @@ export function BracketView({
     : new Set(matchesToScore(bracket.matches).map((match) => match.id));
   const initialRound = currentRoundIndex(rounds);
   const scrollerRef = useRef<HTMLOListElement>(null);
-  const places = podium(bracket.matches);
 
   const memoryKey = `llave:${bracket.id}`;
 
@@ -74,7 +81,13 @@ export function BracketView({
 
   return (
     <div className="flex flex-col gap-4">
-      {places && <PodiumCard {...places} clubs={clubs} />}
+      {podium?.gold && (
+        <PodiumCard
+          gold={podium.gold}
+          silver={podium.silver}
+          bronze={podium.bronze}
+        />
+      )}
       {/* The line spans the screen on phones, like the title bar's; on larger screens it lines
           up with the content while the map itself still pans past the edges. */}
       <div className="border-t border-zinc-200 pt-4 max-sm:-mx-4 dark:border-zinc-800">
@@ -340,22 +353,18 @@ function Side({
   );
 }
 
-type Place = { id: number; name: string } | null;
-
 /**
- * Once the final is over: the champion highlighted, then second and third place (see `podium`).
- * A place nobody earned (no semifinal, or a bye) is left out.
+ * Once the final is over: the champion highlighted, then second and third place, as the API
+ * decides them. A place nobody earned (no semifinal, a bye, a disqualification) is left out.
  */
 function PodiumCard({
   gold,
   silver,
   bronze,
-  clubs,
 }: {
-  gold: NonNullable<Place>;
-  silver: Place;
-  bronze: Place;
-  clubs: Record<number, string>;
+  gold: PodiumAthlete;
+  silver: PodiumAthlete | null;
+  bronze: PodiumAthlete | null;
 }) {
   return (
     <section
@@ -370,8 +379,7 @@ function PodiumCard({
           label="Campeón"
           labelClass="text-amber-800 dark:text-amber-300"
           nameClass="text-lg"
-          place={gold}
-          club={clubs[gold.id] ?? null}
+          athlete={gold}
         />
       </div>
       {(silver || bronze) && (
@@ -384,8 +392,7 @@ function PodiumCard({
               <PlaceText
                 label="Segundo lugar"
                 labelClass="text-zinc-500"
-                place={silver}
-                club={clubs[silver.id] ?? null}
+                athlete={silver}
               />
             </li>
           )}
@@ -397,8 +404,7 @@ function PodiumCard({
               <PlaceText
                 label="Tercer lugar"
                 labelClass="text-orange-700 dark:text-orange-300"
-                place={bronze}
-                club={clubs[bronze.id] ?? null}
+                athlete={bronze}
               />
             </li>
           )}
@@ -412,14 +418,12 @@ function PlaceText({
   label,
   labelClass,
   nameClass = "",
-  place,
-  club,
+  athlete,
 }: {
   label: string;
   labelClass: string;
   nameClass?: string;
-  place: NonNullable<Place>;
-  club: string | null;
+  athlete: PodiumAthlete;
 }) {
   return (
     <div className="flex min-w-0 flex-col">
@@ -429,13 +433,11 @@ function PlaceText({
         {label}
       </span>
       <span className={`truncate font-semibold ${nameClass}`}>
-        {place.name}
+        {athlete.name}
       </span>
-      {club && (
-        <span className="truncate text-sm text-zinc-600 dark:text-zinc-400">
-          {club}
-        </span>
-      )}
+      <span className="truncate text-sm text-zinc-600 dark:text-zinc-400">
+        {athlete.club_name}
+      </span>
     </div>
   );
 }

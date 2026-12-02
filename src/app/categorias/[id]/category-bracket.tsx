@@ -10,6 +10,7 @@ import {
   getRegistrants,
   getTournament,
 } from "@/lib/api/public";
+import { getCategoryPodium } from "@/lib/api/ranking";
 import { WeighInBadge } from "@/components/weigh-in-badge";
 import { NoBracketNotice } from "@/components/no-bracket-notice";
 import { formatAgeRange, gradeGroupLabel, noBracket } from "@/lib/categories";
@@ -41,6 +42,10 @@ export async function CategoryBracket({
   const tournament = await getTournament(category.data.tournament_id);
   const status = tournament.ok ? tournament.data.status : null;
   const inProgress = status === "in_progress";
+  const podium =
+    status && category.data.has_bracket
+      ? await getCategoryPodium(category.data.tournament_id, status, categoryId)
+      : null;
   // The bracket is what changes during the tournament; it's cached for a few seconds.
   const updatedAt = bracket.ok ? bracket.fetchedAt : category.fetchedAt;
 
@@ -75,6 +80,7 @@ export async function CategoryBracket({
             </p>
             <BracketView
               bracket={bracket.data}
+              podium={podium}
               clubs={registrants.ok ? clubsById(registrants.data) : undefined}
             />
           </section>

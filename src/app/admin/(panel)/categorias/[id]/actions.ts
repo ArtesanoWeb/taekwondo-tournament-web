@@ -2,7 +2,7 @@
 
 import { refresh, updateTag } from "next/cache";
 
-import { categoryTag, PUBLIC_TAG } from "@/lib/api/tags";
+import { categoryTag, PUBLIC_TAG, RESULTS_TAG } from "@/lib/api/tags";
 
 import { parseRoundPoints } from "@/lib/scoring";
 import { adminAttempt, getAdminApi } from "@/lib/session";
@@ -129,6 +129,7 @@ export async function addRound(
   updateTag(
     Number.isInteger(categoryId) ? categoryTag(categoryId) : PUBLIC_TAG,
   );
+  updateTag(RESULTS_TAG);
   refresh();
   return {};
 }
@@ -169,6 +170,7 @@ export async function forfeitMatch(
   }
 
   updateTag(ids.tag);
+  updateTag(RESULTS_TAG);
   refresh();
   return {};
 }
@@ -193,6 +195,7 @@ export async function undoForfeit(
   }
 
   updateTag(ids.tag);
+  updateTag(RESULTS_TAG);
   refresh();
   return {};
 }

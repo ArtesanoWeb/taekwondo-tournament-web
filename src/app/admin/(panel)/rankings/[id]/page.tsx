@@ -43,10 +43,10 @@ async function AdminTournamentRanking({
         parentHref="/admin/rankings"
         parentLabel="Rankings"
       />
-      {ranking ? (
-        <ClubRanking ranking={ranking} />
+      {ranking.ok ? (
+        <ClubRanking ranking={ranking.data} />
       ) : (
-        <ErrorNotice message="No se pudieron leer las categorías del torneo." />
+        <ErrorNotice message={ranking.error.message} />
       )}
     </>
   );

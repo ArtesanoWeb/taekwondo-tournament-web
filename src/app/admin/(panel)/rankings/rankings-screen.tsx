@@ -41,8 +41,8 @@ async function RankedTournaments() {
   return (
     <div className="flex flex-col gap-6">
       <p className="text-sm text-zinc-600 dark:text-zinc-400">
-        Cada torneo tiene su propio ranking de clubes: oro 7, plata 3, bronce 1
-        y categoría sin pelea 1.
+        Cada torneo tiene su propio ranking de clubes, con los puntos que se
+        fijaron al prepararlo.
       </p>
       <TournamentGroup label="En curso" tournaments={inProgress} />
       <TournamentGroup label="Finalizados" tournaments={finished} />
