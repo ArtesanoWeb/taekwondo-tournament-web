@@ -35,23 +35,48 @@ export type AthleteOption = {
   ci: string | null;
   club: string;
   weightKg: number;
+  /**
+   * The other category of this tournament the athlete is already in: the API allows one per
+   * tournament, so they're shown but can't be registered here.
+   */
+  registeredIn: string | null;
 };
 
-/** Athletes that can still be offered: everyone not registered in this category yet. */
+/**
+ * The athletes the API says fit the category (`eligible-athletes`: gender, weight, age and grade
+ * group are its rules, not repeated here), minus those already in it. Those registered in another
+ * category of the tournament go last, marked; the rest keep the API's order (by name).
+ */
 export function toAthleteOptions(
-  athletes: Athlete[],
-  registrations: Registration[],
+  eligible: Athlete[],
+  tournamentRegistrations: Registration[],
+  categoryId: number,
 ): AthleteOption[] {
-  const registered = new Set(registrations.map((r) => r.athlete_id));
-  return athletes
-    .filter((athlete) => !registered.has(athlete.id))
+  const registeredIn = new Map(
+    tournamentRegistrations.map((registration) => [
+      registration.athlete_id,
+      registration.category_id === categoryId
+        ? null
+        : registration.category.name,
+    ]),
+  );
+  const options = eligible
+    .filter(
+      (athlete) =>
+        !registeredIn.has(athlete.id) || registeredIn.get(athlete.id) !== null,
+    )
     .map((athlete) => ({
       id: athlete.id,
       name: athlete.name,
       ci: athlete.ci ?? null,
       club: athlete.club.name,
       weightKg: athlete.weight_kg,
+      registeredIn: registeredIn.get(athlete.id) ?? null,
     }));
+  return [
+    ...options.filter((option) => option.registeredIn === null),
+    ...options.filter((option) => option.registeredIn !== null),
+  ];
 }
 
 const normalize = (text: string) =>

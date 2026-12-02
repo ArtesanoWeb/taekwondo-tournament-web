@@ -83,6 +83,7 @@ describe("registrationSummary", () => {
           ci: null,
           club: "Club Halcones",
           weightKg: 34,
+          registeredIn: null,
         },
         "Infantil · Hasta 35kg",
       ).map((row) => row.value),

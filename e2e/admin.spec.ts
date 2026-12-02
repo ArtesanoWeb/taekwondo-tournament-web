@@ -175,6 +175,10 @@ test.describe("ciclo de un torneo en el admin", () => {
     for (const name of athletes) {
       await page.getByRole("button", { name: "Inscribir atleta" }).click();
       const dialog = page.getByRole("dialog", { name: "Inscribir atleta" });
+      // Only who fits the category, as the API decides (`eligible-athletes`).
+      await expect(dialog).toContainText(
+        "Solo aparecen los atletas que pueden entrar en esta categoría.",
+      );
       await dialog.getByLabel("Buscar por nombre o CI").fill(name);
       await dialog
         .getByRole("listitem")
