@@ -10,6 +10,7 @@ describe("phone screens", () => {
     expect(hidesHeaderOnPhone("/torneos/4")).toBe(true);
     expect(hidesHeaderOnPhone("/categorias/10")).toBe(true);
     expect(hidesHeaderOnPhone("/exhibiciones/3")).toBe(true);
+    expect(hidesHeaderOnPhone("/reglamento")).toBe(true);
     expect(hidesHeaderOnPhone("/admin/exhibiciones/3")).toBe(true);
     expect(hidesHeaderOnPhone("/torneos/4/ranking")).toBe(true);
     expect(hidesHeaderOnPhone("/admin/rankings/4")).toBe(true);

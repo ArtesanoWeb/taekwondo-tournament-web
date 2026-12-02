@@ -20,6 +20,7 @@ const screensWithoutHeader = [
   /^\/categorias\/\d+$/,
   /^\/exhibiciones\/\d+$/,
   /^\/torneos\/\d+\/ranking$/,
+  /^\/reglamento$/,
 ];
 
 export const hidesHeaderOnPhone = (pathname: string) =>
