@@ -6,6 +6,7 @@
 const adminScreensWithoutBottomNav = [
   /^\/admin\/torneos\/nuevo$/,
   /^\/admin\/torneos\/\d+$/,
+  /^\/admin\/torneos\/\d+\/pesaje$/,
   /^\/admin\/categorias\/\d+$/,
   /^\/admin\/rankings\/\d+$/,
 ];

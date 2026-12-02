@@ -5,6 +5,7 @@ import { useActionState, useRef } from "react";
 import { secondaryButtonClass } from "@/components/button-classes";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { FormError } from "@/components/form-error";
+import { WeighInBadge } from "@/components/weigh-in-badge";
 import type { Registration } from "@/lib/api/types";
 
 import { withdrawRegistration, type WithdrawState } from "./actions";
@@ -64,6 +65,10 @@ function RegistrationRow({
             {athlete.club.name}
           </span>
         </div>
+        {/* Once the registration closed, where each one stands in the weigh-in. */}
+        {!canWithdraw && (
+          <WeighInBadge status={registration.weigh_in_status} showFestival />
+        )}
         {canWithdraw && (
           <button
             type="button"

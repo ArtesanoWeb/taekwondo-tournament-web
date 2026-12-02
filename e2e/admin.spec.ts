@@ -6,7 +6,8 @@ import {
 } from "@playwright/test";
 
 // A tournament's whole life in the admin, step by step: create it, create two athletes, set the
-// deadline and open the registration, register them, move to the weigh-in and weigh them, start it
+// deadline and open the registration, register them, move to the weigh-in and weigh them (one at a
+// second weigh-in), start it
 // (which draws the bracket) and score the final. Each project (phone and
 // PC) creates its own data, with names that don't repeat between runs.
 
@@ -180,24 +181,45 @@ test.describe("ciclo de un torneo en el admin", () => {
     }
   });
 
-  test("pasar a Pesaje y pesarlas", async ({ page, request }) => {
+  test("pasar a Pesaje y pesarlas", async ({ page }) => {
     await page.goto(`/admin/torneos/${tournamentId}`);
     await page.getByRole("button", { name: "Pasar a Pesaje" }).click();
     await page.getByRole("button", { name: "Sí, pasar a Pesaje" }).click();
-    await expect(
-      page.getByRole("button", { name: "Cerrar el pesaje e iniciar torneo" }),
-    ).toBeVisible();
+    await page.getByRole("link", { name: "Ir al pesaje" }).click();
+    await expect(page.getByText("0 de 2 con resultado")).toBeVisible();
 
-    // The weigh-in, straight through the API until the admin has its screen (#150).
-    const api = await adminApi(request);
-    const registrations = await api(
-      "get",
-      `/registrations?category_id=${categoryId}`,
-    );
-    for (const registration of registrations) {
-      await api("post", `/registrations/${registration.id}/weigh-in`, {
-        weight_kg: 43.5,
-      });
+    // The first one is over the limit: the dialog asks what to do, then takes a second weight.
+    await page.getByRole("button", { name: `Pesar: ${athletes[0]}` }).click();
+    const first = page.getByRole("dialog", { name: `Pesar a ${athletes[0]}` });
+    await first.getByLabel("Peso (kg)").fill("44,6");
+    await expect(first.getByText("No entra en 41.1–44 kg.")).toBeVisible();
+    await first.getByRole("button", { name: "Guardar peso" }).click();
+    const decide = page.getByRole("dialog", {
+      name: `${athletes[0]} no entró`,
+    });
+    await expect(decide).toContainText("44.6 kg");
+    await decide
+      .getByRole("button", { name: "Habilitar segundo pesaje" })
+      .click();
+    const second = page.getByRole("dialog", {
+      name: `Segundo pesaje de ${athletes[0]}`,
+    });
+    await second.getByLabel("Peso (kg)").fill("43.9");
+    await expect(second.getByText("Entra en 41.1–44 kg.")).toBeVisible();
+    await second.getByRole("button", { name: "Guardar peso" }).click();
+    await expect(second).toBeHidden();
+
+    // The second one fits at once.
+    await page.getByRole("button", { name: `Pesar: ${athletes[1]}` }).click();
+    const other = page.getByRole("dialog", { name: `Pesar a ${athletes[1]}` });
+    await other.getByLabel("Peso (kg)").fill("43.5");
+    await other.getByRole("button", { name: "Guardar peso" }).click();
+    await expect(other).toBeHidden();
+
+    await expect(page.getByText("2 de 2 con resultado")).toBeVisible();
+    await page.getByRole("button", { name: /^Habilitados/ }).click();
+    for (const name of athletes) {
+      await expect(page.getByText(name)).toBeVisible();
     }
   });
 

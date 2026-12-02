@@ -10,6 +10,7 @@ import {
   getRegistrants,
   getTournament,
 } from "@/lib/api/public";
+import { WeighInBadge } from "@/components/weigh-in-badge";
 import { formatAgeRange, gradeGroupLabel } from "@/lib/categories";
 import { formatDateTime } from "@/lib/format";
 import { genderLabels } from "@/lib/labels";
@@ -114,11 +115,17 @@ function RegistrantList({ registrants }: { registrants: Registrant[] }) {
       </h2>
       <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
         {registrants.map((registrant) => (
-          <li key={registrant.athlete_id} className="flex flex-col px-4 py-3">
-            <span className="font-medium">{registrant.name}</span>
-            <span className="text-sm text-zinc-600 dark:text-zinc-400">
-              {registrant.club}
+          <li
+            key={registrant.athlete_id}
+            className="flex items-start justify-between gap-3 px-4 py-3"
+          >
+            <span className="flex min-w-0 flex-col">
+              <span className="font-medium">{registrant.name}</span>
+              <span className="text-sm text-zinc-600 dark:text-zinc-400">
+                {registrant.club}
+              </span>
             </span>
+            <WeighInBadge status={registrant.weigh_in_status} showFestival />
           </li>
         ))}
       </ul>

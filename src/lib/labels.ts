@@ -4,6 +4,7 @@ import type {
   Grade,
   MatchStatus,
   TournamentStatus,
+  WeighInStatus,
 } from "@/lib/api/types";
 
 // Typed as Record<Enum, string> so a new enum value in the API fails the typecheck until translated.
@@ -22,6 +23,17 @@ export const matchStatusLabels: Record<MatchStatus, string> = {
   finished: "Finalizado",
   walkover: "Ganado sin pelear",
   no_contest: "Sin combate",
+};
+
+/** The weigh-in as the admin sees it (translations of `docs/API.md`). */
+export const weighInStatusLabels: Record<WeighInStatus, string> = {
+  pending: "Sin pesar",
+  failed_first: "No entró en el primer pesaje",
+  second_allowed: "Segundo pesaje habilitado",
+  cleared: "Habilitado",
+  disqualified: "Descalificado",
+  no_show: "No se presentó",
+  not_required: "No se pesa (Festival)",
 };
 
 export const genderLabels: Record<Gender, string> = {
