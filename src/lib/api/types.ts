@@ -17,4 +17,5 @@ export type TournamentStatus = Schemas["TournamentStatus"];
 export type MatchStatus = Schemas["MatchStatus"];
 export type Gender = Schemas["Gender"];
 export type Grade = Schemas["Grade"];
+export type WeighInStatus = Schemas["WeighInStatus"];
 export type Discipline = Schemas["Discipline"];

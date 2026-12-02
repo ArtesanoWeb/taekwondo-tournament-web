@@ -43,7 +43,11 @@ export async function createTournament(
   redirect(`/admin/torneos?creado=${result.data.id}`);
 }
 
-export type StatusActionState = { error?: string };
+export type StatusActionState = {
+  error?: string;
+  /** After starting: who didn't show up at the weigh-in (now `no_show`, they lose without fighting). */
+  notWeighedIn?: { name: string; club: string; category: string }[];
+};
 
 const STATUS_ACTIONS = ["open", "close", "start", "finish"] as const;
 export type StatusAction = (typeof STATUS_ACTIONS)[number];
@@ -77,6 +81,15 @@ export async function changeTournamentStatus(
 
   updateTag(PUBLIC_TAG);
   refresh();
+  if (action === "start" && "not_weighed_in" in result.data) {
+    return {
+      notWeighedIn: result.data.not_weighed_in.map((registration) => ({
+        name: registration.name,
+        club: registration.club,
+        category: registration.category_name,
+      })),
+    };
+  }
   return {};
 }
 

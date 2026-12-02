@@ -14,6 +14,8 @@ import {
 } from "@/lib/categories";
 import { registrantsArePublic } from "@/lib/tournaments";
 import { genderLabels } from "@/lib/labels";
+import { countByFilter, type WeighInFilter } from "@/lib/weigh-in";
+import { primaryButtonClass } from "@/components/button-classes";
 import { adminAttempt, getAdminApi } from "@/lib/session";
 
 import { StatusAction } from "../status-action";
@@ -114,9 +116,9 @@ async function AdminTournamentDetail({
     }),
   );
 
-  const preparing =
-    tournament.data.status === "draft" ||
-    tournament.data.status === "registration_open";
+  const { status } = tournament.data;
+  const preparing = status === "draft" || status === "registration_open";
+  const weighIn = countByFilter(registrations.data);
 
   return (
     <>
@@ -126,28 +128,63 @@ async function AdminTournamentDetail({
         parentLabel="Torneos"
       />
 
-      {preparing ? (
-        // Before the tournament: the deadline and the next step come first, the ~200 categories of
-        // the structure after.
+      {/* What comes next goes first: the deadline or the weigh-in, and the button to the next
+          status. The ~200 categories of the structure after. */}
+      {status !== "finished" && (
         <section className="flex flex-col gap-3">
-          <DeadlineCard tournament={tournament.data} />
-          <StatusAction tournament={tournament.data} />
+          {preparing && <DeadlineCard tournament={tournament.data} />}
+          {status === "weigh_in" && (
+            <WeighInCard tournamentId={tournament.data.id} counts={weighIn} />
+          )}
+          <StatusAction tournament={tournament.data} weighIn={weighIn} />
         </section>
-      ) : null}
+      )}
 
       <section className="flex flex-col gap-4">
         <h2 className="text-xl font-semibold">Categorías</h2>
         <CategoryGroups categories={categories.data} summaries={summaries} />
       </section>
-
-      {/* From the weigh-in on, at the end and apart: starting and finishing can't be undone, so
-          they shouldn't be hit by accident while going through the categories. */}
-      {!preparing && tournament.data.status !== "finished" && (
-        <section className="border-t border-zinc-200 pt-4 dark:border-zinc-800">
-          <StatusAction tournament={tournament.data} />
-        </section>
-      )}
     </>
+  );
+}
+
+/** How the weigh-in is going, and the way into it. */
+function WeighInCard({
+  tournamentId,
+  counts,
+}: {
+  tournamentId: number;
+  counts: Record<WeighInFilter, number>;
+}) {
+  const decided = counts.cleared + counts.out;
+  const toWeigh = decided + counts.pending + counts.deciding;
+  return (
+    <section className="flex items-center justify-between gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+      <div className="flex min-w-0 flex-col gap-1">
+        <h2 className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
+          Pesaje
+        </h2>
+        <p className="text-lg font-semibold">
+          {decided} de {toWeigh} con resultado
+        </p>
+        {(counts.pending > 0 || counts.deciding > 0) && (
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            {[
+              counts.pending > 0 && `${counts.pending} sin pesar`,
+              counts.deciding > 0 && `${counts.deciding} por decidir`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        )}
+      </div>
+      <Link
+        href={`/admin/torneos/${tournamentId}/pesaje`}
+        className={`${primaryButtonClass} shrink-0`}
+      >
+        Ir al pesaje
+      </Link>
+    </section>
   );
 }
 

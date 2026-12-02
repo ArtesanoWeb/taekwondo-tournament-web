@@ -95,4 +95,8 @@ test("un torneo en pesaje: categorías con sus inscritos, sin llave", async ({
   await expect(
     page.getByRole("heading", { name: "4 inscritos" }),
   ).toBeVisible();
+  // Each one's weigh-in (the API never sends the kilos): the one over the limit at the first one still
+  // shows as not weighed until there's a result.
+  await expect(page.getByText("Habilitado")).toHaveCount(2);
+  await expect(page.getByText("Sin pesar")).toHaveCount(2);
 });
