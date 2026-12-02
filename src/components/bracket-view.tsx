@@ -170,8 +170,9 @@ function MatchCard({
 }) {
   const won = roundsWon(match);
   const hasScores = match.round_scores.length > 0;
-  const isBye = match.status === "bye";
-  const emptySideLabel = isBye ? "Sin rival" : "Por definir";
+  // Won without a fight: the empty side is someone who never came (their match had no winner).
+  const decided = match.status !== "pending";
+  const emptySideLabel = decided ? "Sin rival" : "Por definir";
 
   const side = (color: "red" | "blue") => {
     const athleteId =
@@ -184,10 +185,17 @@ function MatchCard({
       club: athleteId !== null ? (clubs[athleteId] ?? null) : null,
       emptyLabel: emptySideLabel,
       isWinner: match.winner_id !== null && match.winner_id === athleteId,
+      // A walkover has a loser too; a match without contest, two (nobody advances).
       isLoser:
-        match.status === "finished" &&
+        (match.status === "finished" ||
+          match.status === "walkover" ||
+          match.status === "no_contest") &&
         athleteId !== null &&
         match.winner_id !== athleteId,
+      disqualified:
+        color === "red"
+          ? match.athlete_red_disqualified
+          : match.athlete_blue_disqualified,
       roundsWon: hasScores ? won[color] : null,
     };
   };
@@ -256,6 +264,8 @@ type SideProps = {
   emptyLabel: string;
   isWinner: boolean;
   isLoser: boolean;
+  /** Didn't pass the weigh-in (disqualified or didn't come): loses without fighting. */
+  disqualified: boolean;
   roundsWon: number | null;
 };
 
@@ -266,6 +276,7 @@ function Side({
   emptyLabel,
   isWinner,
   isLoser,
+  disqualified,
   roundsWon,
 }: SideProps) {
   const tone = isWinner ? "font-semibold" : isLoser ? "text-zinc-500" : "";
@@ -279,8 +290,18 @@ function Side({
       <span className="sr-only">{color === "red" ? "Rojo:" : "Azul:"}</span>
       {name ? (
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate" title={name}>
-            {name}
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate" title={name}>
+              {name}
+            </span>
+            {disqualified && (
+              <span
+                title="No pasó el pesaje: pierde sin pelear"
+                className="shrink-0 rounded bg-red-100 px-1 text-[0.65rem] font-semibold text-red-800 dark:bg-red-950 dark:text-red-300"
+              >
+                DESC.
+              </span>
+            )}
           </span>
           {club && (
             <span

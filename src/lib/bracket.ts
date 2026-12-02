@@ -87,9 +87,12 @@ export function currentRoundIndex(rounds: Round[]): number {
 
 export type BracketStats = { matches: number; athletes: number };
 
-/** Real matches (a bye isn't fought) and distinct athletes across one or more brackets. */
+/** Matches that aren't fought: a bye, one won without a fight, one without contest. */
+const NOT_FOUGHT: Match["status"][] = ["bye", "walkover", "no_contest"];
+
+/** Real matches (the ones fought or to be fought) and distinct athletes across brackets. */
 export function bracketStats(matches: Match[]): BracketStats {
-  const fought = matches.filter((match) => match.status !== "bye");
+  const fought = matches.filter((match) => !NOT_FOUGHT.includes(match.status));
   const athletes = new Set(
     matches
       .flatMap((match) => [match.athlete_red_id, match.athlete_blue_id])
@@ -131,7 +134,8 @@ export function podium(
   const semifinal = inRound(finalRound - 1);
   return {
     gold,
-    silver: final ? opponent(final, gold.id) : null,
+    // Only someone who lost fighting: not a rival who didn't show up (#153 takes the API's rules).
+    silver: final?.status === "finished" ? opponent(final, gold.id) : null,
     bronze:
       semifinal && semifinal.status === "finished"
         ? opponent(semifinal, gold.id)
@@ -147,7 +151,12 @@ export function champion(
       !last || match.round_number > last.round_number ? match : last,
     null,
   );
-  if (!final || final.status !== "finished" || final.winner_id === null) {
+  // A final won without a fight has a champion too; one without contest, nobody.
+  if (
+    !final ||
+    (final.status !== "finished" && final.status !== "walkover") ||
+    final.winner_id === null
+  ) {
     return null;
   }
   const name =

@@ -53,6 +53,10 @@ export function MatchDetailDialog({
       club: id !== null ? clubs[id] : undefined,
       grade: id !== null ? grades[id] : undefined,
       isWinner: match.winner_id !== null && match.winner_id === id,
+      disqualified:
+        color === "red"
+          ? match.athlete_red_disqualified
+          : match.athlete_blue_disqualified,
     };
   });
   const winner = sides.find((side) => side.isWinner);
@@ -130,12 +134,17 @@ export function MatchDetailDialog({
                   </span>
                 ) : (
                   <span className="text-zinc-400 italic">
-                    {isBye ? "Sin rival" : "Por definir"}
+                    {match.status === "pending" ? "Por definir" : "Sin rival"}
                   </span>
                 )}
                 {side.club && (
                   <span className="truncate text-xs text-zinc-500">
                     {side.club}
+                  </span>
+                )}
+                {side.disqualified && (
+                  <span className="text-xs font-medium text-red-700 dark:text-red-300">
+                    No pasó el pesaje
                   </span>
                 )}
                 {side.grade && (
@@ -166,6 +175,20 @@ export function MatchDetailDialog({
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
             {(winner ?? sides.find((side) => side.name))?.name ?? "El atleta"}{" "}
             pasa a la siguiente ronda sin combatir.
+          </p>
+        ) : match.status === "walkover" ? (
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            {winner?.name ?? "El atleta"} gana sin pelear y pasa a la siguiente
+            ronda: su rival{" "}
+            {sides.some((side) => side.disqualified)
+              ? "no pasó el pesaje"
+              : "no llegó a este combate"}
+            .
+          </p>
+        ) : match.status === "no_contest" ? (
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            Sin combate: ninguno de los dos puede pelear, y nadie pasa a la
+            siguiente ronda.
           </p>
         ) : rows.length === 0 ? (
           <p className="rounded-md border border-dashed border-zinc-300 p-4 text-center text-sm text-zinc-600 dark:border-zinc-700 dark:text-zinc-400">

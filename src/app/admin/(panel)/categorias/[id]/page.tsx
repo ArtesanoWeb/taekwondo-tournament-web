@@ -5,7 +5,8 @@ import { BracketView } from "@/components/bracket-view";
 import { ErrorNotice } from "@/components/error-notice";
 import { LoadingNotice } from "@/components/loading-notice";
 import { TitleBar } from "@/components/title-bar";
-import { formatAgeRange } from "@/lib/categories";
+import { NoBracketNotice } from "@/components/no-bracket-notice";
+import { formatAgeRange, noBracket } from "@/lib/categories";
 import { genderLabels } from "@/lib/labels";
 import {
   canWithdraw,
@@ -156,11 +157,17 @@ async function AdminCategory({
               />
             )
           ) : (
-            <p className="rounded-lg border border-dashed border-zinc-300 p-6 text-center text-zinc-600 dark:border-zinc-700 dark:text-zinc-400">
-              {registered < 2
-                ? "Con menos de 2 inscritos no hay llave."
-                : "La llave se sortea al iniciar el torneo."}
-            </p>
+            <NoBracketNotice
+              reason={noBracket(
+                status,
+                category.data,
+                registrations.data.map((registration) => ({
+                  name: registration.athlete.name,
+                  club: registration.athlete.club.name,
+                  weigh_in_status: registration.weigh_in_status,
+                })),
+              )}
+            />
           )}
         </>
       )}

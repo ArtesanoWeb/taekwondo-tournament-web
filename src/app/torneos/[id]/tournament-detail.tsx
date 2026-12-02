@@ -242,7 +242,9 @@ function CategoryGroups({
                 {categoryStats !== undefined && (
                   <BracketStatsSummary
                     stats={categoryStats}
-                    emptyLabel="Llave no sorteada"
+                    // Every bracket is drawn at the start: no bracket is Festival or a single
+                    // registrant.
+                    emptyLabel={category.is_festival ? "Festival" : "Sin llave"}
                   />
                 )}
               </Link>
