@@ -160,8 +160,9 @@ function TournamentCard({
           : "border-zinc-200 dark:border-zinc-800"
       }`}
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="font-semibold">{tournament.name}</h2>
+      <h2 className="font-semibold">{tournament.name}</h2>
+      {/* Always on its own line, so every card lines up whatever the name's length. */}
+      <div className="flex">
         <TournamentStatusBadge status={tournament.status} />
       </div>
       <p className="text-sm text-zinc-600 dark:text-zinc-400">

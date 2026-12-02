@@ -7,7 +7,12 @@ import { RankingLink } from "@/components/ranking-link";
 import { LiveRefresh } from "@/components/live-refresh";
 import { TitleBar } from "@/components/title-bar";
 import { TournamentStatusBadge } from "@/components/tournament-status-badge";
-import { getBracket, getCategories, getTournament } from "@/lib/api/public";
+import {
+  getBracket,
+  getCategories,
+  getRegistrants,
+  getTournament,
+} from "@/lib/api/public";
 import type { Category, Tournament } from "@/lib/api/types";
 import { type BracketStats, bracketStats } from "@/lib/bracket";
 import {
@@ -45,10 +50,15 @@ export async function TournamentDetail({
     registrantsArePublic(status),
   );
 
-  // Only while it's being played, and from the brackets: the API doesn't publish registrations.
+  // While it's being played, from the brackets.
   const stats =
     tournament.data.status === "in_progress" && categories.ok
       ? await fetchCategoryStats(categories.data)
+      : undefined;
+  // During the weigh-in there are no brackets yet: how many are registered in each category.
+  const registered =
+    status === "weigh_in" && categories.ok
+      ? await fetchRegistrantCounts(categories.data)
       : undefined;
   // The oldest of what's on screen: the reads are cached for a few seconds.
   const updatedAt = categories.ok
@@ -64,13 +74,7 @@ export async function TournamentDetail({
         subtitle={
           <div className="flex flex-col items-start gap-2">
             <TournamentStatusBadge status={tournament.data.status} />
-            <p>
-              <time dateTime={tournament.data.date}>
-                {formatDate(tournament.data.date)}
-              </time>
-              {" · "}
-              {tournament.data.location}
-            </p>
+            <TournamentFacts tournament={tournament.data} />
             {tournament.data.status === "in_progress" && (
               <LiveRefresh updatedAt={updatedAt} />
             )}
@@ -91,7 +95,11 @@ export async function TournamentDetail({
       <section className="flex flex-col gap-4">
         <h2 className="text-xl font-semibold">Categorías</h2>
         {categories.ok ? (
-          <CategoryGroups categories={categories.data} stats={stats} />
+          <CategoryGroups
+            categories={categories.data}
+            stats={stats}
+            registered={registered}
+          />
         ) : (
           <ErrorNotice message={categories.error.message} />
         )}
@@ -111,13 +119,7 @@ function OpenRegistration({ tournament }: { tournament: Tournament }) {
         subtitle={
           <div className="flex flex-col items-start gap-2">
             <TournamentStatusBadge status={tournament.status} />
-            <p>
-              <time dateTime={tournament.date}>
-                {formatDate(tournament.date)}
-              </time>
-              {" · "}
-              {tournament.location}
-            </p>
+            <TournamentFacts tournament={tournament} />
           </div>
         }
       />
@@ -135,6 +137,39 @@ function OpenRegistration({ tournament }: { tournament: Tournament }) {
       </section>
     </>
   );
+}
+
+/** When and where: labelled, so a visitor knows the date is the tournament's day. */
+function TournamentFacts({ tournament }: { tournament: Tournament }) {
+  return (
+    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
+      <dt className="text-zinc-500">Fecha del torneo</dt>
+      <dd>
+        <time dateTime={tournament.date}>{formatDate(tournament.date)}</time>
+      </dd>
+      <dt className="text-zinc-500">Lugar</dt>
+      <dd>{tournament.location}</dd>
+    </dl>
+  );
+}
+
+function formatRegistered(count: number): string {
+  return count === 1 ? "1 inscrito" : `${count} inscritos`;
+}
+
+/** Registrants per category, from the public lists (cached). A failed one just shows nothing. */
+async function fetchRegistrantCounts(
+  categories: Category[],
+): Promise<Map<number, number>> {
+  const entries = await Promise.all(
+    categories.map(async (category) => {
+      const registrants = await getRegistrants(category.id);
+      return registrants.ok
+        ? ([category.id, registrants.data.length] as const)
+        : null;
+    }),
+  );
+  return new Map(entries.filter((entry) => entry !== null));
 }
 
 async function fetchCategoryStats(
@@ -161,9 +196,11 @@ async function fetchCategoryStats(
 function CategoryGroups({
   categories,
   stats,
+  registered,
 }: {
   categories: Category[];
   stats?: Map<number, BracketStats | null>;
+  registered?: Map<number, number>;
 }) {
   if (categories.length === 0) {
     return (
@@ -196,6 +233,11 @@ function CategoryGroups({
                     {gradeGroupLabel(category) &&
                       ` · ${gradeGroupLabel(category)}`}
                   </span>
+                  {registered?.has(category.id) && (
+                    <span className="text-sm text-zinc-600 dark:text-zinc-400">
+                      {formatRegistered(registered.get(category.id)!)}
+                    </span>
+                  )}
                 </div>
                 {categoryStats !== undefined && (
                   <BracketStatsSummary

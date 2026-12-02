@@ -109,7 +109,11 @@ function renderCards(
         >
           <div className="flex min-w-0 flex-col gap-2">
             <h3 className="font-semibold">{tournament.name}</h3>
-            {showStatus && <TournamentStatusBadge status={tournament.status} />}
+            {showStatus && (
+              <div className="flex">
+                <TournamentStatusBadge status={tournament.status} />
+              </div>
+            )}
             <p className="text-sm text-zinc-600 dark:text-zinc-400">
               <time dateTime={tournament.date}>
                 {formatDate(tournament.date)}

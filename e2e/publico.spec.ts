@@ -86,6 +86,10 @@ test("un torneo en pesaje: categorías con sus inscritos, sin llave", async ({
   await page.getByRole("link", { name: /Copa en Pesaje 2026/ }).click();
 
   await expect(page.getByText(/se está pesando a los inscritos/)).toBeVisible();
+  await expect(page.getByText("Fecha del torneo")).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: /Cadete · 41\.1–45 kg.*4 inscritos/ }),
+  ).toBeVisible();
   await page.getByRole("link", { name: /Cadete · 41\.1–45 kg/ }).click();
   await expect(page.getByText(/La llave se sortea al empezar/)).toBeVisible();
   await expect(

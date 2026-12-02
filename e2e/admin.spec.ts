@@ -121,17 +121,18 @@ test.describe("ciclo de un torneo en el admin", () => {
       page.getByRole("button", { name: "Abrir inscripciones" }),
     ).toBeDisabled();
 
-    await page.getByLabel("Día").fill("2027-02-25");
-    await page.getByLabel("Hora (Bolivia)").fill("19:30");
-    await page.getByRole("button", { name: "Guardar" }).click();
+    await page.getByRole("button", { name: "Fijar" }).click();
+    const form = page.getByRole("dialog", { name: "Fijar la fecha límite" });
+    await form.getByLabel("Día").fill("2027-02-25");
+    await form.getByLabel("Hora (Bolivia)").fill("19:30");
+    await form.getByRole("button", { name: "Guardar" }).click();
     const confirm = page.getByRole("dialog", {
       name: "¿Fijar la fecha límite?",
     });
     await expect(confirm).toContainText("25 de febrero de 2027, a las 19:30");
     await confirm.getByRole("button", { name: "Sí, guardar" }).click();
-    await expect(
-      page.getByText(/Inscripciones hasta el 25 de febrero/),
-    ).toBeVisible();
+    await expect(form).toBeHidden();
+    await expect(page.getByText(/25 de febrero de 2027/)).toBeVisible();
 
     await page.getByRole("button", { name: "Abrir inscripciones" }).click();
     await page.getByRole("button", { name: "Sí, abrir" }).click();
