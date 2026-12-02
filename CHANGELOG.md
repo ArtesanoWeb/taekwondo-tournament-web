@@ -7,6 +7,45 @@ desarrollo inicial y puede cambiar entre versiones.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-02
+
+El ciclo completo del torneo, con la API 0.10.0: de la preparación a la fecha límite, las
+inscripciones, el pesaje, las llaves al iniciar, los retiros, los podios y el ranking de la API, y
+las exhibiciones entre campeones sin pelea. Necesita la API 0.10.0.
+
+### Added
+
+- Ciclo de vida del torneo: fecha límite de inscripción (hora de Bolivia), abrir las inscripciones,
+  pasar a pesaje, iniciar y finalizar, cada paso con confirmación; pestaña «Próximos» en el admin
+  (#149).
+- Pesaje oficial de los inscritos, con segundo pesaje para quien no da el peso (#150).
+- Llaves sorteadas al iniciar el torneo: descalificados del pesaje, categorías con un solo inscrito
+  (campeón sin pelea) y Festival sin llave (#151).
+- «No se presenta»: el admin marca al atleta ausente de un combate (gana el otro sin pelear) y lo
+  puede deshacer; la llave lo muestra como AUSENTE (#152).
+- Podios y ranking de clubes calculados por la API, con las columnas «Sin pelea» y «Festival», tabla
+  de campeones sin pelea y los puntos de cada torneo editables en preparación (#153).
+- Llaves de exhibición entre campeones sin pelea: se arman, se anotan con 2 rounds y se borran
+  mientras no tengan rounds; grupo «Exhibición» en el sitio público (#154).
+- Estructura de categorías del torneo: grupos de grado, divisiones de edad y pesos, con vista previa
+  de las categorías antes de guardar (#155).
+- Sitio público: cada categoría de un torneo en curso dice cuántos combates le quedan (#156).
+- Pantalla de carga con un luchador en pixel art (#156).
+- Página pública «Reglamento» con un resumen de cómo se compite (#130).
+- Acta de resultados imprimible por categoría (#131).
+
+### Changed
+
+- Inscribir: solo aparecen los atletas que pueden entrar en la categoría, según la API; quien ya
+  está en otra categoría del torneo se ve marcado (#78).
+- Las categorías salen de la estructura del torneo (212 de la Copa Diamante): se quita el diálogo
+  «Nueva categoría» y el botón de sortear la llave (#148).
+- Si quedan combates por jugar, «Finalizar torneo» muestra qué falta en una ventana en lugar de
+  pedir confirmación; los errores al cambiar de estado se muestran en esa ventana.
+- El cinturón de mitad y mitad muestra arriba el grado al que se va (#156).
+- Next.js 16.4.6, por un aviso de seguridad de 16.4.3.
+- Las pruebas E2E se corren localmente antes de cada push; el CI ya no las corre.
+
 ## [0.7.0] - 2026-11-23
 
 El público sigue el torneo en vivo y las vistas cargan más rápido: la llave se actualiza sola, los
@@ -280,7 +319,8 @@ Primera versión: la base del proyecto y la lista pública de torneos (Sprint 1)
 - Las tarjetas de torneo enlazan a `/torneos/{id}`, que todavía muestra la página 404: el detalle del
   torneo llega en la próxima versión (#11).
 
-[Unreleased]: https://github.com/ArtesanoWeb/taekwondo-tournament-web/compare/v0.7.0...develop
+[Unreleased]: https://github.com/ArtesanoWeb/taekwondo-tournament-web/compare/v0.8.0...develop
+[0.8.0]: https://github.com/ArtesanoWeb/taekwondo-tournament-web/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/ArtesanoWeb/taekwondo-tournament-web/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/ArtesanoWeb/taekwondo-tournament-web/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/ArtesanoWeb/taekwondo-tournament-web/compare/v0.5.0...v0.5.1
