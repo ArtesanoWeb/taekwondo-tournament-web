@@ -148,3 +148,28 @@ export async function getRanking(
     }),
   );
 }
+
+/** A tournament's exhibition brackets, between champions without a fight. Empty before it starts. */
+export async function getExhibitionBrackets(
+  tournamentId: number,
+): Promise<Loaded<Bracket[]>> {
+  "use cache";
+  cacheTag(PUBLIC_TAG);
+  return load(
+    api.GET("/api/v1/tournaments/{tournament_id}/exhibition-brackets", {
+      params: { path: { tournament_id: tournamentId } },
+    }),
+  );
+}
+
+export async function getExhibitionBracket(
+  bracketId: number,
+): Promise<Loaded<Bracket>> {
+  "use cache";
+  cacheTag(PUBLIC_TAG);
+  return load(
+    api.GET("/api/v1/exhibition-brackets/{bracket_id}", {
+      params: { path: { bracket_id: bracketId } },
+    }),
+  );
+}

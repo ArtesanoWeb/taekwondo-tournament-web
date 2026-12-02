@@ -34,3 +34,19 @@ export function groupTournamentsByStatus(
     finished: sorted.filter((t) => t.status === "finished"),
   };
 }
+
+const PENDING_PREFIX = "Quedan combates por jugar en: ";
+
+/**
+ * What still has matches to play, from the API's 409 when finishing a tournament (categories and
+ * exhibition brackets, comma-separated). `null` for any other message.
+ */
+export function pendingFromFinishError(message: string): string[] | null {
+  if (!message.startsWith(PENDING_PREFIX)) return null;
+  const names = message
+    .slice(PENDING_PREFIX.length)
+    .split(", ")
+    .map((name) => name.trim())
+    .filter(Boolean);
+  return names.length > 0 ? names : null;
+}

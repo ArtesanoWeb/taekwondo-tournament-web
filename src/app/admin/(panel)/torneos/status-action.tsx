@@ -1,11 +1,12 @@
 "use client";
 
-import { useActionState, useRef } from "react";
+import { useActionState, useRef, useState } from "react";
 
+import { AlertDialog } from "@/components/alert-dialog";
 import { primaryButtonClass } from "@/components/button-classes";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { FormError } from "@/components/form-error";
 import type { Tournament } from "@/lib/api/types";
+import { pendingFromFinishError } from "@/lib/tournaments";
 import type { WeighInFilter } from "@/lib/weigh-in";
 
 import { changeTournamentStatus, type StatusActionState } from "./actions";
@@ -19,6 +20,7 @@ const actions = {
     consequence:
       "Se podrá inscribir atletas hasta la fecha límite, y ya no se podrá volver a preparar el torneo.",
     confirm: "Sí, abrir",
+    failure: "No se pudieron abrir las inscripciones",
   },
   registration_open: {
     action: "close",
@@ -27,6 +29,7 @@ const actions = {
     consequence:
       "Las inscripciones se cierran ahora, antes de la fecha límite: ya no se podrá inscribir ni retirar a nadie, y empieza el pesaje.",
     confirm: "Sí, pasar a Pesaje",
+    failure: "No se pudo pasar a Pesaje",
   },
   weigh_in: {
     action: "start",
@@ -35,6 +38,7 @@ const actions = {
     consequence:
       "Se sortean las llaves de todas las categorías, y quien no se pesó queda como no presentado.",
     confirm: "Sí, cerrar e iniciar",
+    failure: "No se pudo iniciar el torneo",
   },
   in_progress: {
     action: "finish",
@@ -42,28 +46,40 @@ const actions = {
     pendingLabel: "Finalizando…",
     consequence: "Los resultados de todas sus llaves quedan como definitivos.",
     confirm: "Sí, finalizar",
+    failure: "No se puede finalizar el torneo",
   },
 } as const;
 
 export function StatusAction({
   tournament,
   weighIn,
+  unfinished = [],
 }: {
   tournament: Tournament;
   /** How the weigh-in stands: starting closes it, so the confirmation says who it leaves out. */
   weighIn?: Record<WeighInFilter, number>;
+  /**
+   * In progress: the categories and exhibitions with matches to play. With any, «Finalizar torneo»
+   * says why it can't instead of asking to confirm.
+   */
+  unfinished?: string[];
 }) {
   const [state, formAction, isPending] = useActionState<
     StatusActionState,
     FormData
   >(changeTournamentStatus, {});
   const dialogRef = useRef<HTMLDialogElement>(null);
+  // Each attempt returns a new state: an error shows until «Aceptar», and again on the next try.
+  const [dismissed, setDismissed] = useState<StatusActionState>();
+  const [showUnfinished, setShowUnfinished] = useState(false);
 
   if (tournament.status === "finished") return null;
   const copy = actions[tournament.status];
   // Opening needs a deadline first (the API answers 409 without one).
   const blocked =
     tournament.status === "draft" && tournament.registration_deadline === null;
+  const cannotFinish =
+    tournament.status === "in_progress" && unfinished.length > 0;
 
   return (
     <form
@@ -75,7 +91,11 @@ export function StatusAction({
       <input type="hidden" name="action" value={copy.action} />
       <button
         type="button"
-        onClick={() => dialogRef.current?.showModal()}
+        onClick={() =>
+          cannotFinish
+            ? setShowUnfinished(true)
+            : dialogRef.current?.showModal()
+        }
         disabled={isPending || blocked}
         className={primaryButtonClass}
       >
@@ -86,10 +106,19 @@ export function StatusAction({
           Primero fija la fecha límite de inscripción.
         </p>
       )}
-      {state.error && (
-        <div className="sm:max-w-xs">
-          <FormError message={state.error} />
-        </div>
+      {showUnfinished && (
+        <AlertDialog
+          title={copy.failure}
+          onClose={() => setShowUnfinished(false)}
+        >
+          <UnfinishedList names={unfinished} />
+        </AlertDialog>
+      )}
+      {/* The API may still refuse (something changed since the page loaded): its reason, the same way. */}
+      {state.error && state !== dismissed && (
+        <AlertDialog title={copy.failure} onClose={() => setDismissed(state)}>
+          <FailureMessage message={state.error} />
+        </AlertDialog>
       )}
       <ConfirmDialog
         dialogRef={dialogRef}
@@ -105,6 +134,36 @@ export function StatusAction({
         </strong>
       </ConfirmDialog>
     </form>
+  );
+}
+
+/** The API's reason; when finishing, what still has matches to play, as a list. */
+function FailureMessage({ message }: { message: string }) {
+  const pending = pendingFromFinishError(message);
+  return pending ? <UnfinishedList names={pending} /> : <p>{message}</p>;
+}
+
+/** Why a tournament can't be finished yet: each bracket with matches to play. */
+function UnfinishedList({ names }: { names: string[] }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <p>
+        {names.length === 1
+          ? "Queda 1 llave con combates por jugar:"
+          : `Quedan ${names.length} llaves con combates por jugar:`}
+      </p>
+      <ul className="flex flex-col gap-1.5 rounded-md border border-zinc-200 p-3 text-zinc-950 dark:border-zinc-800 dark:text-zinc-50">
+        {names.map((name, index) => (
+          // Two exhibitions may share a name.
+          <li key={`${index}-${name}`} className="break-words">
+            {name}
+          </li>
+        ))}
+      </ul>
+      <p>
+        Termínalas (o borra las exhibiciones sin rounds) y vuelve a intentar.
+      </p>
+    </div>
   );
 }
 

@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import type { Tournament, TournamentStatus } from "@/lib/api/types";
 
-import { groupTournamentsByStatus, sortByMostRecent } from "./tournaments";
+import {
+  groupTournamentsByStatus,
+  pendingFromFinishError,
+  sortByMostRecent,
+} from "./tournaments";
 
 const tournament = (
   id: number,
@@ -47,5 +51,22 @@ describe("groupTournamentsByStatus", () => {
     expect(groups.inProgress.map((t) => t.id)).toEqual([5, 2]);
     expect(groups.upcoming.map((t) => t.id)).toEqual([1, 6, 3]);
     expect(groups.finished.map((t) => t.id)).toEqual([4]);
+  });
+});
+
+describe("pendingFromFinishError", () => {
+  it("lists the categories and exhibitions with matches to play", () => {
+    expect(
+      pendingFromFinishError(
+        "Quedan combates por jugar en: Principiantes · Infantil · Femenino · 29.1–32 kg, Exhibición 1",
+      ),
+    ).toEqual([
+      "Principiantes · Infantil · Femenino · 29.1–32 kg",
+      "Exhibición 1",
+    ]);
+  });
+
+  it("is null for any other message", () => {
+    expect(pendingFromFinishError("El torneo ya está finalizado")).toBeNull();
   });
 });

@@ -264,8 +264,9 @@ const TOURNAMENTS = [
         matchesToPlay: 0,
       },
       { ...cadeteBoys, weight: 60, athletes: 16, matchesToPlay: 10 },
-      // Alone in the category: champion without a fight.
+      // Alone in their categories: champions without a fight, the candidates for an exhibition.
       { ...juniorGirls, weight: 70, athletes: 1 },
+      { ...cadeteBoys, weight: 70, athletes: 1 },
       // Festival (up to 9 years): no weigh-in and no bracket, just the list.
       {
         gender: "female",
