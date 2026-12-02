@@ -28,7 +28,7 @@ const icons: Record<string, ReactNode> = {
       <path d="m10 8 6 4-6 4Z" />
     </svg>
   ),
-  open: (
+  upcoming: (
     <svg {...iconProps}>
       <rect x="4" y="4" width="16" height="18" rx="2" />
       <path d="M8 2v4M16 2v4M9 13l2 2 4-4" />

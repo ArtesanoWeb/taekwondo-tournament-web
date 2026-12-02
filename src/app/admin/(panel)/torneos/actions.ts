@@ -9,6 +9,7 @@ import {
   parseTournamentForm,
   type TournamentFormValues,
 } from "@/lib/tournament-form";
+import { parseDeadline } from "@/lib/deadline";
 import { adminAttempt, getAdminApi } from "@/lib/session";
 
 /** The typed values come back on error so the form doesn't lose them. */
@@ -44,31 +45,69 @@ export async function createTournament(
 
 export type StatusActionState = { error?: string };
 
-/** Starts (draft → in progress) or finishes (in progress → finished) a tournament. Irreversible. */
+const STATUS_ACTIONS = ["open", "close", "start", "finish"] as const;
+export type StatusAction = (typeof STATUS_ACTIONS)[number];
+
+/**
+ * Moves a tournament one step along its lifecycle, never back: open the registration (draft →
+ * registration_open), close it now (→ weigh_in), start (→ in_progress, draws every bracket) or
+ * finish.
+ */
 export async function changeTournamentStatus(
   _previous: StatusActionState,
   formData: FormData,
 ): Promise<StatusActionState> {
   const tournamentId = Number(formData.get("tournamentId"));
-  const action = formData.get("action");
-  if (
-    !Number.isInteger(tournamentId) ||
-    (action !== "start" && action !== "finish")
-  ) {
+  const action = STATUS_ACTIONS.find((name) => name === formData.get("action"));
+  if (!Number.isInteger(tournamentId) || action === undefined) {
     return { error: "No se pudo identificar el torneo." };
   }
 
   const api = await getAdminApi();
   const options = { params: { path: { tournament_id: tournamentId } } };
-  const result = await adminAttempt(
-    action === "start"
-      ? api.POST("/api/v1/tournaments/{tournament_id}/start", options)
-      : api.POST("/api/v1/tournaments/{tournament_id}/finish", options),
-  );
+  const paths = {
+    open: "/api/v1/tournaments/{tournament_id}/open-registration",
+    close: "/api/v1/tournaments/{tournament_id}/close-registration",
+    start: "/api/v1/tournaments/{tournament_id}/start",
+    finish: "/api/v1/tournaments/{tournament_id}/finish",
+  } as const;
+  const result = await adminAttempt(api.POST(paths[action], options));
   // e.g. 409 when finishing with matches still to play: `detail` names the pending categories.
   if (!result.ok) return { error: result.error.message };
 
   updateTag(PUBLIC_TAG);
   refresh();
   return {};
+}
+
+export type DeadlineState = { error?: string; saved?: boolean };
+
+/** Sets or moves the registration deadline: only in draft or while it hasn't passed (else 409). */
+export async function setRegistrationDeadline(
+  _previous: DeadlineState,
+  formData: FormData,
+): Promise<DeadlineState> {
+  const tournamentId = Number(formData.get("tournamentId"));
+  if (!Number.isInteger(tournamentId)) {
+    return { error: "No se pudo identificar el torneo." };
+  }
+  const parsed = parseDeadline(
+    String(formData.get("date") ?? ""),
+    String(formData.get("time") ?? ""),
+  );
+  if (!parsed.ok) return { error: parsed.error };
+
+  const api = await getAdminApi();
+  const result = await adminAttempt(
+    api.PATCH("/api/v1/tournaments/{tournament_id}", {
+      params: { path: { tournament_id: tournamentId } },
+      body: { registration_deadline: parsed.value },
+    }),
+  );
+  // 422 when it isn't in the future or doesn't fall before the tournament's day.
+  if (!result.ok) return { error: result.error.message };
+
+  updateTag(PUBLIC_TAG);
+  refresh();
+  return { saved: true };
 }

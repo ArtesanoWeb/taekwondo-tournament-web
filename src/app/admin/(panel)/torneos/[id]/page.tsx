@@ -7,12 +7,18 @@ import { LoadingNotice } from "@/components/loading-notice";
 import { TitleBar } from "@/components/title-bar";
 import type { Category } from "@/lib/api/types";
 import { pendingMatchCount } from "@/lib/bracket";
-import { formatAgeRange, groupByGender } from "@/lib/categories";
+import {
+  formatAgeRange,
+  gradeGroupLabel,
+  groupByGender,
+} from "@/lib/categories";
 import { registrantsArePublic } from "@/lib/tournaments";
 import { genderLabels } from "@/lib/labels";
 import { adminAttempt, getAdminApi } from "@/lib/session";
 
 import { StatusAction } from "../status-action";
+
+import { DeadlineCard } from "./deadline-card";
 
 export default function AdminTournamentPage({
   params,
@@ -108,6 +114,10 @@ async function AdminTournamentDetail({
     }),
   );
 
+  const preparing =
+    tournament.data.status === "draft" ||
+    tournament.data.status === "registration_open";
+
   return (
     <>
       <TitleBar
@@ -116,13 +126,23 @@ async function AdminTournamentDetail({
         parentLabel="Torneos"
       />
 
+      {preparing ? (
+        // Before the tournament: the deadline and the next step come first, the ~200 categories of
+        // the structure after.
+        <section className="flex flex-col gap-3">
+          <DeadlineCard tournament={tournament.data} />
+          <StatusAction tournament={tournament.data} />
+        </section>
+      ) : null}
+
       <section className="flex flex-col gap-4">
         <h2 className="text-xl font-semibold">Categorías</h2>
         <CategoryGroups categories={categories.data} summaries={summaries} />
       </section>
 
-      {/* At the end and apart: these can't be undone, so they shouldn't be hit by accident. */}
-      {tournament.data.status !== "finished" && (
+      {/* From the weigh-in on, at the end and apart: starting and finishing can't be undone, so
+          they shouldn't be hit by accident while going through the categories. */}
+      {!preparing && tournament.data.status !== "finished" && (
         <section className="border-t border-zinc-200 pt-4 dark:border-zinc-800">
           <StatusAction tournament={tournament.data} />
         </section>
@@ -165,6 +185,7 @@ function CategoryGroups({
               </span>
               <span className="text-sm text-zinc-600 dark:text-zinc-400">
                 {formatAgeRange(category.min_age, category.max_age)}
+                {gradeGroupLabel(category) && ` · ${gradeGroupLabel(category)}`}
               </span>
               <BracketSummary summary={summaries.get(category.id)!} />
             </Link>

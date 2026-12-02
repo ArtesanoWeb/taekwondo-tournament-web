@@ -35,16 +35,17 @@ describe("sortByMostRecent", () => {
 });
 
 describe("groupTournamentsByStatus", () => {
-  it("splits every status, each group from the most recent to the oldest", () => {
+  it("splits every status: played and finished from the most recent, upcoming from the soonest", () => {
     const groups = groupTournamentsByStatus([
       tournament(1, "2026-01-01", "draft"),
       tournament(2, "2026-02-01", "in_progress"),
-      tournament(3, "2026-03-01", "draft"),
+      tournament(3, "2026-03-01", "registration_open"),
       tournament(4, "2026-04-01", "finished"),
       tournament(5, "2026-05-01", "in_progress"),
+      tournament(6, "2026-02-15", "weigh_in"),
     ]);
     expect(groups.inProgress.map((t) => t.id)).toEqual([5, 2]);
-    expect(groups.open.map((t) => t.id)).toEqual([3, 1]);
+    expect(groups.upcoming.map((t) => t.id)).toEqual([1, 6, 3]);
     expect(groups.finished.map((t) => t.id)).toEqual([4]);
   });
 });

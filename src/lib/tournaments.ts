@@ -13,18 +13,24 @@ export function sortByMostRecent(tournaments: Tournament[]): Tournament[] {
 
 export type TournamentGroups = {
   inProgress: Tournament[];
-  open: Tournament[];
+  /** Not started yet: in preparation (only the admin sees them), registration open, weigh-in. */
+  upcoming: Tournament[];
   finished: Tournament[];
 };
 
-/** Splits the tournaments by status, each group from the most recent to the oldest. */
+const UPCOMING: TournamentStatus[] = ["draft", "registration_open", "weigh_in"];
+
+/**
+ * Splits the tournaments by status: the ones being played and the finished ones from the most
+ * recent to the oldest; the upcoming ones from the soonest.
+ */
 export function groupTournamentsByStatus(
   tournaments: Tournament[],
 ): TournamentGroups {
   const sorted = sortByMostRecent(tournaments);
   return {
     inProgress: sorted.filter((t) => t.status === "in_progress"),
-    open: sorted.filter((t) => t.status === "draft"),
+    upcoming: sorted.filter((t) => UPCOMING.includes(t.status)).toReversed(),
     finished: sorted.filter((t) => t.status === "finished"),
   };
 }

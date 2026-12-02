@@ -37,8 +37,8 @@ export async function CategoryBracket({
   }
 
   const tournament = await getTournament(category.data.tournament_id);
-  const enrollmentOpen = tournament.ok && tournament.data.status === "draft";
-  const inProgress = tournament.ok && tournament.data.status === "in_progress";
+  const status = tournament.ok ? tournament.data.status : null;
+  const inProgress = status === "in_progress";
   // The bracket is what changes during the tournament; it's cached for a few seconds.
   const updatedAt = bracket.ok ? bracket.fetchedAt : category.fetchedAt;
 
@@ -82,12 +82,13 @@ export async function CategoryBracket({
       ) : (
         <section className="flex flex-col gap-4">
           <p className="rounded-lg border border-dashed border-zinc-300 p-4 text-center text-zinc-600 dark:border-zinc-700 dark:text-zinc-400">
-            {enrollmentOpen
-              ? "Las inscripciones están abiertas. La llave se sortea cuando empiece el torneo."
-              : "La llave todavía no fue sorteada."}
+            {status === "registration_open"
+              ? "Las inscripciones están abiertas. La lista de inscritos está disponible al cerrar las inscripciones."
+              : status === "weigh_in"
+                ? "Se está pesando a los inscritos. La llave se sortea al empezar el torneo."
+                : "Esta categoría no tiene llave."}
           </p>
-          {/* The API decides whether the list is public (it may hide it until the weigh-in):
-              without it, the notice above is all there is. */}
+          {/* Before the weigh-in the API keeps the list private (403): the notice is all there is. */}
           {registrants.ok && <RegistrantList registrants={registrants.data} />}
         </section>
       )}

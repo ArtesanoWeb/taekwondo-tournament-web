@@ -61,25 +61,38 @@ test("un torneo finalizado: podio y ranking de clubes", async ({ page }) => {
   await expect(clubs.first()).toContainText("7");
 });
 
-// The public list doesn't show `registration_open` tournaments yet: comes back with #149.
-test.fixme("un torneo con inscripciones abiertas: inscritos sin llave ni ranking", async ({
+test("un torneo con inscripciones abiertas: solo la fecha límite", async ({
   page,
 }) => {
   await page.goto("/");
   await page.getByRole("link", { name: /Torneo de Primavera 2027/ }).click();
+
+  await expect(page.getByText("Inscripciones abiertas hasta el")).toBeVisible();
+  await expect(
+    page.getByText(
+      "Las categorías con sus inscritos se publican al cerrar las inscripciones.",
+    ),
+  ).toBeVisible();
   await expect(
     page.getByRole("link", { name: /Ranking de clubes/ }),
   ).toHaveCount(0);
-  await expect(page.getByText("En vivo")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Cadete/ })).toHaveCount(0);
+});
 
-  await page
-    .getByRole("link", { name: /Cadete/ })
-    .first()
-    .click();
+test("un torneo en pesaje: categorías con sus inscritos, sin llave", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: /Copa en Pesaje 2026/ }).click();
+
+  await expect(page.getByText(/se está pesando a los inscritos/)).toBeVisible();
+  await expect(page.getByText("Fecha del torneo")).toBeVisible();
   await expect(
-    page.getByText(/Las inscripciones están abiertas/),
+    page.getByRole("link", { name: /Cadete · 41\.1–45 kg.*4 inscritos/ }),
   ).toBeVisible();
+  await page.getByRole("link", { name: /Cadete · 41\.1–45 kg/ }).click();
+  await expect(page.getByText(/La llave se sortea al empezar/)).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: /inscritos?$/ }),
+    page.getByRole("heading", { name: "4 inscritos" }),
   ).toBeVisible();
 });

@@ -111,6 +111,11 @@ async function AdminCategory({
       />
 
       {status === "draft" ? (
+        <p className="rounded-lg border border-dashed border-zinc-300 p-6 text-center text-zinc-600 dark:border-zinc-700 dark:text-zinc-400">
+          El torneo está en preparación: se puede inscribir cuando se abran las
+          inscripciones.
+        </p>
+      ) : canWithdraw(status) ? (
         <section className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-xl font-semibold">Inscritos</h2>

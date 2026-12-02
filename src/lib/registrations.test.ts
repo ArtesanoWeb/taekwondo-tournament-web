@@ -29,8 +29,10 @@ describe("sortByAthleteName", () => {
 });
 
 describe("canWithdraw", () => {
-  it("only allows withdrawing while enrollment is open", () => {
-    expect(canWithdraw("draft")).toBe(true);
+  it("only allows withdrawing while the registration is open", () => {
+    expect(canWithdraw("registration_open")).toBe(true);
+    expect(canWithdraw("draft")).toBe(false);
+    expect(canWithdraw("weigh_in")).toBe(false);
     expect(canWithdraw("in_progress")).toBe(false);
     expect(canWithdraw("finished")).toBe(false);
   });

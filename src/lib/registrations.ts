@@ -9,9 +9,9 @@ export function sortByAthleteName(
   );
 }
 
-/** The API only lets registrations change while the tournament is a draft (enrollment open). */
+/** The API only lets registrations change while the registration is open (409 otherwise). */
 export function canWithdraw(status: TournamentStatus): boolean {
-  return status === "draft";
+  return status === "registration_open";
 }
 
 /** Registrations per tournament. The API allows an athlete only one category per tournament. */
