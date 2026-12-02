@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
 import type { Bracket, Grade, Match } from "@/lib/api/types";
 import {
@@ -29,6 +29,7 @@ export function BracketView({
   bracket,
   selectableIds,
   onSelectMatch,
+  detailActions,
   clubs = {},
   grades,
 }: {
@@ -40,6 +41,8 @@ export function BracketView({
   /** Matches that can be tapped, for the admin. Without them the bracket is read-only. */
   selectableIds?: Set<number>;
   onSelectMatch?: (matchId: number) => void;
+  /** What the admin can do from a match's detail (undo a forfeit); `close` closes the detail. */
+  detailActions?: (match: Match, close: () => void) => ReactNode;
 }) {
   const rounds = groupRounds(bracket.matches);
   // By id, read from the bracket on each render: a refreshed bracket updates the open detail.
@@ -132,6 +135,7 @@ export function BracketView({
           grades={grades}
           live={liveIds.has(detail.id)}
           onClose={() => setDetailId(null)}
+          actions={detailActions?.(detail, () => setDetailId(null))}
         />
       )}
     </div>
@@ -196,6 +200,7 @@ function MatchCard({
         color === "red"
           ? match.athlete_red_disqualified
           : match.athlete_blue_disqualified,
+      absent: athleteId !== null && match.forfeited_athlete_id === athleteId,
       roundsWon: hasScores ? won[color] : null,
     };
   };
@@ -266,6 +271,8 @@ type SideProps = {
   isLoser: boolean;
   /** Didn't pass the weigh-in (disqualified or didn't come): loses without fighting. */
   disqualified: boolean;
+  /** Passed the weigh-in but didn't show up to this match: loses without fighting. */
+  absent: boolean;
   roundsWon: number | null;
 };
 
@@ -277,6 +284,7 @@ function Side({
   isWinner,
   isLoser,
   disqualified,
+  absent,
   roundsWon,
 }: SideProps) {
   const tone = isWinner ? "font-semibold" : isLoser ? "text-zinc-500" : "";
@@ -300,6 +308,14 @@ function Side({
                 className="shrink-0 rounded bg-red-100 px-1 text-[0.65rem] font-semibold text-red-800 dark:bg-red-950 dark:text-red-300"
               >
                 DESC.
+              </span>
+            )}
+            {absent && (
+              <span
+                title="No se presentó: pierde sin pelear"
+                className="shrink-0 rounded bg-zinc-200 px-1 text-[0.65rem] font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+              >
+                AUSENTE
               </span>
             )}
           </span>
