@@ -197,7 +197,7 @@ export interface paths {
         };
         /**
          * Podios de un torneo
-         * @description Devuelve el podio de cada categoría que no es Festival (también las sin inscritos, con todo `null`), en el orden de `GET /categories`; cada entrada trae `category_id` y `category_name`. Festival no entra al podio (en el evento todos llevan oro) y cada niño suma `points_festival` al ranking. Es público, sin token. Cada medalla es el atleta (id, nombre y club) o `null` mientras no se define: el podio se define al terminar la final. `without_fight` es `true` si el oro es un campeón sin pelea. Un torneo en preparación (`draft`) responde 404; antes de empezar (`registration_open`, `weigh_in`) responde 409.
+         * @description Devuelve el podio de cada categoría que no es Festival (también las sin inscritos, con todo `null`), en el orden de `GET /categories`; cada entrada trae `category_id` y `category_name`. Festival no entra al podio (en el evento todos llevan oro) y cada niño suma `points_festival` al ranking. Es público, sin token. Cada medalla es el atleta (id, nombre y club) o `null` mientras no se define: el podio se define al terminar la final. `without_fight` es `true` si el oro es un campeón sin pelea (ver `docs/API.md`). Un torneo en preparación (`draft`) responde 404; antes de empezar (`registration_open`, `weigh_in`) responde 409.
          */
         get: operations["list_tournament_podiums"];
         put?: never;
@@ -217,7 +217,7 @@ export interface paths {
         };
         /**
          * Ranking de clubes de un torneo
-         * @description Devuelve el ranking de clubes, calculado al pedirlo con los puntos del torneo (`points_gold`, `points_silver`, `points_bronze`, `points_without_fight`, `points_festival`). Es público, sin token. Cada oro (con pelea), plata y bronce suma los puntos de su medalla al club del atleta; un campeón sin pelea suma `points_without_fight` y no cuenta como oro; cada niño inscrito en una categoría Festival suma `points_festival`. Sin campeón nadie suma, y las medallas que todavía no se definen no suman: el ranking crece con el torneo y al finalizar queda el definitivo. Solo trae los clubes con algún punto, medalla o niño de Festival, ordenados por `points`, después oros, platas, bronces y nombre del club. Un torneo en preparación (`draft`) responde 404; antes de empezar (`registration_open`, `weigh_in`) responde 409.
+         * @description Devuelve el ranking de clubes, calculado al pedirlo con los puntos del torneo (`points_gold`, `points_silver`, `points_bronze`, `points_without_fight`, `points_festival`). Es público, sin token. Cada oro, plata y bronce suma los puntos de su medalla al club del atleta; solo el único inscrito de una categoría sin llave suma `points_without_fight` y no cuenta como oro; cada niño inscrito en una categoría Festival suma `points_festival`. Sin campeón nadie suma, y las medallas que todavía no se definen no suman: el ranking crece con el torneo y al finalizar queda el definitivo. Solo trae los clubes con algún punto, medalla o niño de Festival, ordenados por `points`, después oros, platas, bronces y nombre del club. Un torneo en preparación (`draft`) responde 404; antes de empezar (`registration_open`, `weigh_in`) responde 409.
          */
         get: operations["get_tournament_ranking"];
         put?: never;
@@ -549,7 +549,7 @@ export interface paths {
         };
         /**
          * Candidatos a una llave de exhibición
-         * @description Devuelve los campeones sin pelea del torneo (el único inscrito habilitado de una categoría, o el único habilitado de su llave), de los que sale cada llave de exhibición. Festival nunca. Cada uno trae su categoría y `exhibition_brackets`: en cuántas llaves de exhibición del torneo está. Un atleta campeón sin pelea en dos categorías aparece dos veces. Solo con el torneo en curso o finalizado. Requiere token.
+         * @description Devuelve los campeones sin pelea del torneo, de los que sale cada llave de exhibición: el único inscrito habilitado de una categoría sin llave, o el campeón de una llave cuyas victorias fueron todas pases directos o walkovers automáticos (quien ganó por el retiro de su rival no lo es). Festival nunca. Cada uno trae su categoría y `exhibition_brackets`: en cuántas llaves de exhibición del torneo está. Un atleta campeón sin pelea en dos categorías aparece dos veces. Solo con el torneo en curso o finalizado. Requiere token.
          */
         get: operations["list_exhibition_candidates"];
         put?: never;
@@ -659,7 +659,7 @@ export interface paths {
         put?: never;
         /**
          * Registrar que un atleta no se presenta a su combate
-         * @description Para cuando un atleta no se presenta (o se retira) antes de pelear. Solo con el torneo en curso, y con el combate pendiente, con sus dos atletas definidos y sin rounds cargados (409). Se envía el `athlete_id` del que no se presenta; si no es uno de los dos lados del combate, responde 422. El combate pasa a `walkover`, gana el otro atleta y avanza a la siguiente ronda; `forfeited_athlete_id` dice quién no se presentó. Funciona también en las llaves de exhibición. En los podios, quien no se presenta no lleva medalla. Para corregir un error, `DELETE` en la misma ruta. Requiere token.
+         * @description Para cuando un atleta no se presenta (o se retira) antes de pelear. Solo con el torneo en curso, y con el combate pendiente, con sus dos atletas definidos y sin rounds cargados (409). Se envía el `athlete_id` del que no se presenta; si no es uno de los dos lados del combate, responde 422. El combate pasa a `walkover`, gana el otro atleta y avanza a la siguiente ronda; `forfeited_athlete_id` dice quién no se presentó. Funciona también en las llaves de exhibición. En los podios, quien se retira en la final conserva la plata y quien se retira en una semifinal no lleva bronce. Para corregir un error, `DELETE` en la misma ruta. Requiere token.
          */
         post: operations["forfeit_match"];
         /**
@@ -957,13 +957,13 @@ export interface components {
             category_name: string;
             /** @description Campeón de la categoría. Es nulo mientras no se define. */
             gold: components["schemas"]["PodiumAthleteRead"] | null;
-            /** @description Quien perdió peleando la final. Si la final se ganó sin pelear (`walkover`), quien perdió peleando la semifinal del campeón. Es nulo mientras no se define o si no hubo nadie que perdiera peleando. */
+            /** @description Quien perdió la final; si su rival se retiró, quien se retiró conserva la plata. Si no llegó rival a la final, quien perdió con el campeón en su semifinal (peleando o porque se retiró). Es nulo mientras no se define o si no hubo nadie. */
             silver: components["schemas"]["PodiumAthleteRead"] | null;
-            /** @description Único bronce: quien perdió peleando la semifinal del campeón, si no quedó como plata; si no, quien perdió peleando la otra semifinal. Quien no peleó (se retiró o no llegó) no lleva medalla. Es nulo si no hay semifinal, no se define o no hay nadie que cumpla. */
+            /** @description Único bronce: quien perdió peleando con el campeón en su semifinal, si no es la plata; si no, quien perdió peleando la otra semifinal; si nadie perdió peleando una semifinal, quien se retiró en una. Los descalificados no llevan medalla. Es nulo si no hay semifinal, no se define o no hay nadie que cumpla. */
             bronze: components["schemas"]["PodiumAthleteRead"] | null;
             /**
              * Without Fight
-             * @description `true` si el oro es un campeón sin pelea: no ganó ningún combate peleando (único inscrito habilitado, o único habilitado de su llave).
+             * @description `true` si el oro es el único inscrito habilitado de una categoría sin llave, o el campeón de una llave cuyas victorias fueron todas pases directos o walkovers automáticos (ni peleó ni ganó por retiro). Define quién es candidato a exhibición.
              */
             without_fight: boolean;
         };
@@ -1157,7 +1157,7 @@ export interface components {
             points: number;
             /**
              * Gold
-             * @description Oros del club, sin contar a los campeones sin pelea.
+             * @description Oros del club: campeones de una llave, aunque hayan ganado por descalificados.
              */
             gold: number;
             /**
@@ -1172,7 +1172,7 @@ export interface components {
             bronze: number;
             /**
              * Without Fight
-             * @description Campeones sin pelea del club (no cuentan como oro).
+             * @description Únicos inscritos del club en una categoría sin llave (no cuentan como oro).
              */
             without_fight: number;
             /**
@@ -1677,7 +1677,7 @@ export interface components {
             points_bronze: number;
             /**
              * Points Without Fight
-             * @description Puntos del ranking por cada campeón sin pelea (no suma como oro). Por defecto 1.
+             * @description Puntos del ranking por cada único inscrito de una categoría sin llave (no suma como oro). Por defecto 1.
              */
             points_without_fight: number;
             /**
@@ -1736,7 +1736,7 @@ export interface components {
             points_bronze: number;
             /**
              * Points Without Fight
-             * @description Puntos del ranking por cada campeón sin pelea (no suma como oro). Por defecto 1.
+             * @description Puntos del ranking por cada único inscrito de una categoría sin llave (no suma como oro). Por defecto 1.
              */
             points_without_fight: number;
             /**
@@ -1810,7 +1810,7 @@ export interface components {
             points_bronze?: number | null;
             /**
              * Points Without Fight
-             * @description Nuevos puntos por campeón sin pelea, de 0 a 1000. Solo en `draft`. Si no se envía, no cambia.
+             * @description Nuevos puntos por único inscrito sin llave, de 0 a 1000. Solo en `draft`. Si no se envía, no cambia.
              */
             points_without_fight?: number | null;
             /**

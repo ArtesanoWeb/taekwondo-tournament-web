@@ -9,7 +9,24 @@ import type { Tournament } from "@/lib/api/types";
 
 import { changeTournamentStatus, type StatusActionState } from "./actions";
 
+// One step forward per status; none of them can be undone.
 const actions = {
+  draft: {
+    action: "open",
+    label: "Abrir inscripciones",
+    pendingLabel: "Abriendo…",
+    consequence:
+      "Se podrá inscribir atletas hasta la fecha límite, y ya no se podrá volver a preparar el torneo.",
+    confirm: "Sí, abrir",
+  },
+  registration_open: {
+    action: "close",
+    label: "Pasar a Pesaje",
+    pendingLabel: "Cerrando…",
+    consequence:
+      "Las inscripciones se cierran ahora, antes de la fecha límite: ya no se podrá inscribir ni retirar a nadie, y empieza el pesaje.",
+    confirm: "Sí, pasar a Pesaje",
+  },
   weigh_in: {
     action: "start",
     label: "Cerrar el pesaje e iniciar torneo",
@@ -34,11 +51,11 @@ export function StatusAction({ tournament }: { tournament: Tournament }) {
   >(changeTournamentStatus, {});
   const dialogRef = useRef<HTMLDialogElement>(null);
 
-  // Opening the registration and moving to the weigh-in come with #149.
-  if (tournament.status !== "weigh_in" && tournament.status !== "in_progress") {
-    return null;
-  }
+  if (tournament.status === "finished") return null;
   const copy = actions[tournament.status];
+  // Opening needs a deadline first (the API answers 409 without one).
+  const blocked =
+    tournament.status === "draft" && tournament.registration_deadline === null;
 
   return (
     <form
@@ -50,11 +67,16 @@ export function StatusAction({ tournament }: { tournament: Tournament }) {
       <button
         type="button"
         onClick={() => dialogRef.current?.showModal()}
-        disabled={isPending}
+        disabled={isPending || blocked}
         className={primaryButtonClass}
       >
         {isPending ? copy.pendingLabel : copy.label}
       </button>
+      {blocked && (
+        <p className="text-sm text-zinc-600 sm:max-w-xs sm:text-right dark:text-zinc-400">
+          Primero fija la fecha límite de inscripción.
+        </p>
+      )}
       {state.error && (
         <div className="sm:max-w-xs">
           <FormError message={state.error} />

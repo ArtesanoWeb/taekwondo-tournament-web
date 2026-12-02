@@ -70,7 +70,9 @@ async function AdminTournamentList({
     );
   }
 
-  const { inProgress, open, finished } = groupTournamentsByStatus(result.data);
+  const { inProgress, upcoming, finished } = groupTournamentsByStatus(
+    result.data,
+  );
   const renderCards = (tournaments: Tournament[]) =>
     tournaments.map((tournament) => (
       <li key={tournament.id}>
@@ -92,13 +94,13 @@ async function AdminTournamentList({
       cards: renderCards(inProgress),
     },
     {
-      key: "open",
-      label: "Inscripciones abiertas",
-      // The full label doesn't fit in a third of a phone screen.
-      tabLabel: "Inscripciones",
-      count: open.length,
-      empty: "No hay torneos con inscripciones abiertas.",
-      cards: renderCards(open),
+      // In preparation, registration open or weighing in: each card says which.
+      key: "upcoming",
+      label: "Próximos",
+      tabLabel: "Próximos",
+      count: upcoming.length,
+      empty: "No hay torneos próximos.",
+      cards: renderCards(upcoming),
     },
     {
       key: "finished",
@@ -112,7 +114,7 @@ async function AdminTournamentList({
 
   // A new tournament has to be visible; otherwise open the first group with something in it.
   const initialIndex = created
-    ? groups.findIndex((group) => group.key === "open")
+    ? groups.findIndex((group) => group.key === "upcoming")
     : Math.max(
         groups.findIndex((group) => group.count > 0),
         0,
@@ -126,7 +128,7 @@ async function AdminTournamentList({
           className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
         >
           Torneo creado: <span className="font-medium">{created.name}</span>. Ya
-          puedes preparar sus categorías e inscripciones.
+          puedes fijar su fecha límite y abrir las inscripciones.
         </p>
       )}
       {/* `key`: coming back from the form has to re-open the right group. */}

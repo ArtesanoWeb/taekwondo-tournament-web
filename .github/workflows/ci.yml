@@ -42,11 +42,10 @@ jobs:
       - uses: actions/checkout@v5
 
       # The API the site runs against in production. Bump the tag with each backend release.
-      # 0.10.0 isn't tagged yet: pinned to its commit on `dev` (2026-11-29) until `v0.10.0` exists.
       - uses: actions/checkout@v5
         with:
           repository: pacha2880/taekwondo-tournament-manager
-          ref: 096a46adc7fcd67bd105c88dbfe3e924914802f3
+          ref: v0.10.0
           path: backend
 
       - uses: actions/setup-node@v5

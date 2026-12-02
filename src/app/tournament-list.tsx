@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { BracketStatsSummary } from "@/components/bracket-stats";
 import { ErrorNotice } from "@/components/error-notice";
+import { TournamentStatusBadge } from "@/components/tournament-status-badge";
 import { getBracket, getCategories, getTournaments } from "@/lib/api/public";
 import type { Tournament } from "@/lib/api/types";
 import { type BracketStats, bracketStats } from "@/lib/bracket";
@@ -22,7 +23,9 @@ export async function TournamentList() {
     );
   }
 
-  const { inProgress, open, finished } = groupTournamentsByStatus(result.data);
+  const { inProgress, upcoming, finished } = groupTournamentsByStatus(
+    result.data,
+  );
   const liveStats = await fetchLiveStats(inProgress);
   const groups = [
     {
@@ -34,13 +37,13 @@ export async function TournamentList() {
       cards: renderCards(inProgress, liveStats),
     },
     {
-      key: "open",
-      label: "Inscripciones abiertas",
-      // The full label doesn't fit in a third of a phone screen.
-      tabLabel: "Inscripciones",
-      count: open.length,
-      empty: "No hay torneos con inscripciones abiertas.",
-      cards: renderCards(open),
+      // Registration open or weighing in: each card says which.
+      key: "upcoming",
+      label: "Próximos",
+      tabLabel: "Próximos",
+      count: upcoming.length,
+      empty: "No hay torneos próximos.",
+      cards: renderCards(upcoming, undefined, true),
     },
     {
       key: "finished",
@@ -94,6 +97,7 @@ async function fetchLiveStats(
 function renderCards(
   tournaments: Tournament[],
   stats?: Map<number, BracketStats | null>,
+  showStatus = false,
 ) {
   return tournaments.map((tournament) => {
     const tournamentStats = stats?.get(tournament.id);
@@ -105,6 +109,7 @@ function renderCards(
         >
           <div className="flex min-w-0 flex-col gap-2">
             <h3 className="font-semibold">{tournament.name}</h3>
+            {showStatus && <TournamentStatusBadge status={tournament.status} />}
             <p className="text-sm text-zinc-600 dark:text-zinc-400">
               <time dateTime={tournament.date}>
                 {formatDate(tournament.date)}

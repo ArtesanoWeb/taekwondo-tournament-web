@@ -1,12 +1,34 @@
-import { expect, type Page, test } from "@playwright/test";
+import {
+  type APIRequestContext,
+  expect,
+  type Page,
+  test,
+} from "@playwright/test";
 
-// A tournament's whole life in the admin, step by step: create it, create two athletes, register
-// and weigh them, start it (which draws the bracket) and score the final. Each project (phone and
+// A tournament's whole life in the admin, step by step: create it, create two athletes, set the
+// deadline and open the registration, register them, move to the weigh-in and weigh them, start it
+// (which draws the bracket) and score the final. Each project (phone and
 // PC) creates its own data, with names that don't repeat between runs.
 
 const API_URL = process.env.E2E_API_URL ?? "http://localhost:8001";
 
 test.describe.configure({ mode: "serial" });
+
+/** Calls to the API as the admin, for the steps the test doesn't go through on screen. */
+async function adminApi(request: APIRequestContext) {
+  const login = await request.post(`${API_URL}/api/v1/auth/login`, {
+    form: { username: "admin", password: "admin" },
+  });
+  const { access_token } = await login.json();
+  return async (method: "get" | "post", path: string, data?: object) => {
+    const response = await request[method](`${API_URL}/api/v1${path}`, {
+      headers: { Authorization: `Bearer ${access_token}` },
+      data,
+    });
+    expect(response.ok(), `${method} ${path}`).toBe(true);
+    return response.json();
+  };
+}
 
 async function login(page: Page) {
   await page.goto("/admin/login");
@@ -92,52 +114,87 @@ test.describe("ciclo de un torneo en el admin", () => {
     expect(created.ok()).toBe(true);
   });
 
-  // Until the admin has these screens (#149 lifecycle, #150 weigh-in), straight through the API:
-  // deadline, open the registration, register both, move to the weigh-in and weigh them.
-  test("inscribir y pesar a las dos (por la API)", async ({ request }) => {
-    const login = await request.post(`${API_URL}/api/v1/auth/login`, {
-      form: { username: "admin", password: "admin" },
-    });
-    const { access_token } = await login.json();
-    const headers = { Authorization: `Bearer ${access_token}` };
-    const call = async (
-      method: "get" | "post" | "patch",
-      path: string,
-      data?: object,
-    ) => {
-      const response = await request[method](`${API_URL}/api/v1${path}`, {
-        headers,
-        data,
-      });
-      expect(response.ok(), `${method} ${path}`).toBe(true);
-      return response.json();
-    };
+  test("fijar la fecha límite y abrir las inscripciones", async ({ page }) => {
+    await page.goto(`/admin/torneos/${tournamentId}`);
+    // Without a deadline the registration can't be opened.
+    await expect(
+      page.getByRole("button", { name: "Abrir inscripciones" }),
+    ).toBeDisabled();
 
-    await call("patch", `/tournaments/${tournamentId}`, {
-      registration_deadline: "2027-02-25T23:59:00-04:00",
+    await page.getByLabel("Día").fill("2027-02-25");
+    await page.getByLabel("Hora (Bolivia)").fill("19:30");
+    await page.getByRole("button", { name: "Guardar" }).click();
+    const confirm = page.getByRole("dialog", {
+      name: "¿Fijar la fecha límite?",
     });
-    await call("post", `/tournaments/${tournamentId}/open-registration`);
-    const everyone = await call("get", "/athletes");
-    const registrations = [];
+    await expect(confirm).toContainText("25 de febrero de 2027, a las 19:30");
+    await confirm.getByRole("button", { name: "Sí, guardar" }).click();
+    await expect(
+      page.getByText(/Inscripciones hasta el 25 de febrero/),
+    ).toBeVisible();
+
+    await page.getByRole("button", { name: "Abrir inscripciones" }).click();
+    await page.getByRole("button", { name: "Sí, abrir" }).click();
+    await expect(
+      page.getByRole("button", { name: "Pasar a Pesaje" }),
+    ).toBeVisible();
+  });
+
+  test("inscribir a las dos en su categoría", async ({ page, request }) => {
+    // The category they fit in, from the API: the admin's list has the ~200 of the structure.
+    const api = await adminApi(request);
+    const everyone = await api("get", "/athletes");
+    const first = everyone.find(
+      (candidate: { name: string }) => candidate.name === athletes[0],
+    );
+    const [category] = await api(
+      "get",
+      `/athletes/${first.id}/eligible-categories?tournament_id=${tournamentId}`,
+    );
+    categoryId = category.id;
+
+    await page.goto(`/admin/categorias/${categoryId}`);
     for (const name of athletes) {
-      const athlete = everyone.find(
-        (candidate: { name: string }) => candidate.name === name,
-      );
-      const [category] = await call(
-        "get",
-        `/athletes/${athlete.id}/eligible-categories?tournament_id=${tournamentId}`,
-      );
-      categoryId = category.id;
-      registrations.push(
-        await call("post", "/registrations", {
-          athlete_id: athlete.id,
-          category_id: category.id,
-        }),
-      );
+      await page.getByRole("button", { name: "Inscribir atleta" }).click();
+      const dialog = page.getByRole("dialog", { name: "Inscribir atleta" });
+      await dialog.getByLabel("Buscar por nombre o CI").fill(name);
+      await dialog
+        .getByRole("listitem")
+        .filter({ hasText: name })
+        .getByRole("button", { name: "Inscribir" })
+        .click();
+      const confirm = page.getByRole("dialog", {
+        name: `¿Inscribir a ${name}?`,
+      });
+      await expect(confirm).toContainText("Cadete · 41.1–44 kg");
+      await confirm.getByRole("button", { name: "Sí, inscribir" }).click();
+      await dialog.getByRole("button", { name: "Cerrar" }).click();
+      // In the list of registrants: the row with its «Retirar» button.
+      await expect(
+        page
+          .getByRole("listitem")
+          .filter({ hasText: name })
+          .filter({ has: page.getByRole("button", { name: "Retirar" }) }),
+      ).toBeVisible();
     }
-    await call("post", `/tournaments/${tournamentId}/close-registration`);
+  });
+
+  test("pasar a Pesaje y pesarlas", async ({ page, request }) => {
+    await page.goto(`/admin/torneos/${tournamentId}`);
+    await page.getByRole("button", { name: "Pasar a Pesaje" }).click();
+    await page.getByRole("button", { name: "Sí, pasar a Pesaje" }).click();
+    await expect(
+      page.getByRole("button", { name: "Cerrar el pesaje e iniciar torneo" }),
+    ).toBeVisible();
+
+    // The weigh-in, straight through the API until the admin has its screen (#150).
+    const api = await adminApi(request);
+    const registrations = await api(
+      "get",
+      `/registrations?category_id=${categoryId}`,
+    );
     for (const registration of registrations) {
-      await call("post", `/registrations/${registration.id}/weigh-in`, {
+      await api("post", `/registrations/${registration.id}/weigh-in`, {
         weight_kg: 43.5,
       });
     }

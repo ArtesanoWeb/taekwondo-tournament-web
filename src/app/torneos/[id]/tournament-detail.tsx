@@ -8,7 +8,7 @@ import { LiveRefresh } from "@/components/live-refresh";
 import { TitleBar } from "@/components/title-bar";
 import { TournamentStatusBadge } from "@/components/tournament-status-badge";
 import { getBracket, getCategories, getTournament } from "@/lib/api/public";
-import type { Category } from "@/lib/api/types";
+import type { Category, Tournament } from "@/lib/api/types";
 import { type BracketStats, bracketStats } from "@/lib/bracket";
 import {
   formatAgeRange,
@@ -16,7 +16,7 @@ import {
   groupByGender,
 } from "@/lib/categories";
 import { registrantsArePublic } from "@/lib/tournaments";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 import { genderLabels } from "@/lib/labels";
 
 export async function TournamentDetail({
@@ -33,10 +33,16 @@ export async function TournamentDetail({
     if (tournament.error.status === 404) notFound();
     return <ErrorNotice message={tournament.error.message} />;
   }
-  // Once registrants are public, only the categories with someone in them.
+  const { status } = tournament.data;
+  // While the registration is open, who is registered isn't public yet and the ~200 categories of
+  // the structure are almost all empty: the page shows only the deadline. From the weigh-in on, the
+  // categories with someone registered.
+  if (status === "registration_open") {
+    return <OpenRegistration tournament={tournament.data} />;
+  }
   const categories = await getCategories(
     tournamentId,
-    registrantsArePublic(tournament.data.status),
+    registrantsArePublic(status),
   );
 
   // Only while it's being played, and from the brackets: the API doesn't publish registrations.
@@ -72,8 +78,14 @@ export async function TournamentDetail({
         }
       />
 
-      {tournament.data.status !== "draft" && (
+      {(status === "in_progress" || status === "finished") && (
         <RankingLink href={`/torneos/${tournament.data.id}/ranking`} />
+      )}
+      {status === "weigh_in" && (
+        <p className="rounded-lg border border-dashed border-zinc-300 p-4 text-center text-zinc-600 dark:border-zinc-700 dark:text-zinc-400">
+          Las inscripciones están cerradas y se está pesando a los inscritos.
+          Las llaves se sortean al empezar el torneo.
+        </p>
       )}
 
       <section className="flex flex-col gap-4">
@@ -83,6 +95,43 @@ export async function TournamentDetail({
         ) : (
           <ErrorNotice message={categories.error.message} />
         )}
+      </section>
+    </>
+  );
+}
+
+function OpenRegistration({ tournament }: { tournament: Tournament }) {
+  const deadline = tournament.registration_deadline;
+  return (
+    <>
+      <TitleBar
+        title={tournament.name}
+        parentHref="/"
+        parentLabel="Torneos"
+        subtitle={
+          <div className="flex flex-col items-start gap-2">
+            <TournamentStatusBadge status={tournament.status} />
+            <p>
+              <time dateTime={tournament.date}>
+                {formatDate(tournament.date)}
+              </time>
+              {" · "}
+              {tournament.location}
+            </p>
+          </div>
+        }
+      />
+      <section className="flex flex-col gap-2 rounded-lg border border-zinc-200 p-5 text-center dark:border-zinc-800">
+        {deadline && (
+          <p className="text-lg font-semibold">
+            Inscripciones abiertas hasta el{" "}
+            <time dateTime={deadline}>{formatDateTime(deadline)}</time>
+          </p>
+        )}
+        <p className="text-zinc-600 dark:text-zinc-400">
+          Las categorías con sus inscritos se publican al cerrar las
+          inscripciones.
+        </p>
       </section>
     </>
   );

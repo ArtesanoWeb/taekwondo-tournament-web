@@ -7,12 +7,18 @@ import { LoadingNotice } from "@/components/loading-notice";
 import { TitleBar } from "@/components/title-bar";
 import type { Category } from "@/lib/api/types";
 import { pendingMatchCount } from "@/lib/bracket";
-import { formatAgeRange, groupByGender } from "@/lib/categories";
+import {
+  formatAgeRange,
+  gradeGroupLabel,
+  groupByGender,
+} from "@/lib/categories";
 import { registrantsArePublic } from "@/lib/tournaments";
 import { genderLabels } from "@/lib/labels";
 import { adminAttempt, getAdminApi } from "@/lib/session";
 
 import { StatusAction } from "../status-action";
+
+import { DeadlineForm } from "./deadline-form";
 
 export default function AdminTournamentPage({
   params,
@@ -116,6 +122,11 @@ async function AdminTournamentDetail({
         parentLabel="Torneos"
       />
 
+      {(tournament.data.status === "draft" ||
+        tournament.data.status === "registration_open") && (
+        <DeadlineForm tournament={tournament.data} />
+      )}
+
       <section className="flex flex-col gap-4">
         <h2 className="text-xl font-semibold">Categorías</h2>
         <CategoryGroups categories={categories.data} summaries={summaries} />
@@ -165,6 +176,7 @@ function CategoryGroups({
               </span>
               <span className="text-sm text-zinc-600 dark:text-zinc-400">
                 {formatAgeRange(category.min_age, category.max_age)}
+                {gradeGroupLabel(category) && ` · ${gradeGroupLabel(category)}`}
               </span>
               <BracketSummary summary={summaries.get(category.id)!} />
             </Link>
