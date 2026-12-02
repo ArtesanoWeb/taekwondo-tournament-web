@@ -90,12 +90,25 @@ async function AdminCategory({
     ]),
   );
 
-  // The whole roster is only needed while athletes can still be registered.
-  const athletes = canWithdraw(status)
-    ? await adminAttempt(api.GET("/api/v1/athletes"))
-    : null;
-  if (athletes && !athletes.ok) {
-    return <ErrorNotice message={athletes.error.message} />;
+  // Only while athletes can still be registered: who fits the category (the API's rules) and
+  // who is already in another category of the tournament (the API allows one).
+  const [eligible, tournamentRegistrations] = canWithdraw(status)
+    ? await Promise.all([
+        adminAttempt(
+          api.GET("/api/v1/categories/{category_id}/eligible-athletes", path),
+        ),
+        adminAttempt(
+          api.GET("/api/v1/registrations", {
+            params: { query: { tournament_id: tournament.data.id } },
+          }),
+        ),
+      ])
+    : [null, null];
+  if (eligible && !eligible.ok) {
+    return <ErrorNotice message={eligible.error.message} />;
+  }
+  if (tournamentRegistrations && !tournamentRegistrations.ok) {
+    return <ErrorNotice message={tournamentRegistrations.error.message} />;
   }
 
   return (
@@ -124,11 +137,15 @@ async function AdminCategory({
         <section className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-xl font-semibold">Inscritos</h2>
-            {athletes?.ok && (
+            {eligible?.ok && tournamentRegistrations?.ok && (
               <RegisterAthleteButton
                 categoryId={categoryId}
                 categoryName={`${category.data.age_label} · ${category.data.weight_label}`}
-                options={toAthleteOptions(athletes.data, registrations.data)}
+                options={toAthleteOptions(
+                  eligible.data,
+                  tournamentRegistrations.data,
+                  categoryId,
+                )}
               />
             )}
           </div>

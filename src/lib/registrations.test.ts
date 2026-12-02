@@ -54,21 +54,44 @@ describe("countAthletesByTournament", () => {
 });
 
 describe("toAthleteOptions", () => {
-  it("leaves out the athletes already registered", () => {
-    const athlete = (id: number) =>
-      ({
-        id,
-        name: `A${id}`,
-        ci: null,
-        weight_kg: 40,
-        club: { id: 1, name: "Club" },
-      }) as Athlete;
+  const athlete = (id: number) =>
+    ({
+      id,
+      name: `A${id}`,
+      ci: null,
+      weight_kg: 40,
+      club: { id: 1, name: "Club" },
+    }) as Athlete;
+  const registeredIn = (athlete_id: number, category_id: number) =>
+    ({
+      athlete_id,
+      category_id,
+      category: { name: `Categoría ${category_id}` },
+    }) as Registration;
+
+  it("leaves out who is already in this category and marks who is in another one, last", () => {
     const options = toAthleteOptions(
-      [athlete(1), athlete(2)],
-      [{ athlete_id: 2 } as Registration],
+      [athlete(1), athlete(2), athlete(3)],
+      [registeredIn(1, 20), registeredIn(2, 10)],
+      10,
     );
     expect(options).toEqual([
-      { id: 1, name: "A1", ci: null, club: "Club", weightKg: 40 },
+      {
+        id: 3,
+        name: "A3",
+        ci: null,
+        club: "Club",
+        weightKg: 40,
+        registeredIn: null,
+      },
+      {
+        id: 1,
+        name: "A1",
+        ci: null,
+        club: "Club",
+        weightKg: 40,
+        registeredIn: "Categoría 20",
+      },
     ]);
   });
 });
