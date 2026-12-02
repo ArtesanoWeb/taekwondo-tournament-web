@@ -174,11 +174,11 @@ describe("bracketStats", () => {
         }),
         match(3, 2, 1, { athlete_red_id: 1, athlete_blue_id: 3 }),
       ]),
-    ).toEqual({ matches: 2, athletes: 3 });
+    ).toEqual({ matches: 2, athletes: 3, pending: 2 });
   });
 
   it("is zero without matches", () => {
-    expect(bracketStats([])).toEqual({ matches: 0, athletes: 0 });
+    expect(bracketStats([])).toEqual({ matches: 0, athletes: 0, pending: 0 });
   });
 
   it("doesn't count matches won without a fight or without contest", () => {
@@ -197,7 +197,7 @@ describe("bracketStats", () => {
         }),
         match(3, 2, 0, { athlete_red_id: 1, athlete_blue_id: null }),
       ]),
-    ).toEqual({ matches: 1, athletes: 4 });
+    ).toEqual({ matches: 1, athletes: 4, pending: 1 });
   });
 });
 

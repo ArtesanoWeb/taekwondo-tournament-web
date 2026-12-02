@@ -16,6 +16,13 @@ test("un torneo en curso: categorías, llave en vivo y detalle de un combate", a
     page.getByRole("link", { name: /Ranking de clubes/ }),
   ).toBeVisible();
 
+  // Each category with a bracket says how many matches it has left.
+  await expect(
+    page
+      .getByRole("link", { name: /Cadete · 41\.1–45 kg/ })
+      .getByText(/^\d+ combates? pendientes?$/),
+  ).toBeVisible();
+
   // Cadete · 41.1–45 kg: 8 athletes and 4 matches played, so there are matches being fought.
   await page.getByRole("link", { name: /Cadete · 41\.1–45 kg/ }).click();
   await expect(page.getByText("Combate en curso").first()).toBeVisible();
