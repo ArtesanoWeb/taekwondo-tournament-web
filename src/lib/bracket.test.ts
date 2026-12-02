@@ -182,6 +182,25 @@ describe("bracketStats", () => {
   it("is zero without matches", () => {
     expect(bracketStats([])).toEqual({ matches: 0, athletes: 0 });
   });
+
+  it("doesn't count matches won without a fight or without contest", () => {
+    expect(
+      bracketStats([
+        match(1, 1, 0, {
+          athlete_red_id: 1,
+          athlete_blue_id: 2,
+          status: "walkover",
+          winner_id: 1,
+        }),
+        match(2, 1, 1, {
+          athlete_red_id: 3,
+          athlete_blue_id: 4,
+          status: "no_contest",
+        }),
+        match(3, 2, 0, { athlete_red_id: 1, athlete_blue_id: null }),
+      ]),
+    ).toEqual({ matches: 1, athletes: 4 });
+  });
 });
 
 describe("champion", () => {
@@ -213,6 +232,21 @@ describe("champion", () => {
       winner_id: 10,
     });
     expect(champion([...semis, final])).toEqual({ id: 10, name: "Ana" });
+  });
+
+  it("is the winner of a final won without a fight, and nobody after one without contest", () => {
+    const walkover = match(3, 2, 0, {
+      athlete_red_id: 10,
+      athlete_red_name: "Ana",
+      athlete_blue_id: 20,
+      athlete_blue_disqualified: true,
+      status: "walkover",
+      winner_id: 10,
+    });
+    expect(champion([...semis, walkover])).toEqual({ id: 10, name: "Ana" });
+    expect(
+      champion([...semis, match(3, 2, 0, { status: "no_contest" })]),
+    ).toBeNull();
   });
 
   it("is null while the final hasn't been fought", () => {

@@ -100,3 +100,23 @@ test("un torneo en pesaje: categorías con sus inscritos, sin llave", async ({
   await expect(page.getByText("Habilitado")).toHaveCount(2);
   await expect(page.getByText("Sin pesar")).toHaveCount(2);
 });
+
+test("categorías sin llave: campeón sin pelea y Festival", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: /Copa de Prueba 2026/ }).click();
+
+  // A single registrant who passed the weigh-in: champion without a fight.
+  await page.getByRole("link", { name: /Junior · Más de 63 kg/ }).click();
+  const champion = page.getByRole("region", { name: "Campeón sin pelea" });
+  await expect(champion).toBeVisible();
+  await expect(champion).toContainText("único inscrito de la categoría");
+  await page.goBack();
+
+  // Festival: never a bracket, just who takes part.
+  await page.getByRole("link", { name: /Festival · Todos los pesos/ }).click();
+  await expect(page.getByText(/Festival no tiene llave/)).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "3 inscritos" }),
+  ).toBeVisible();
+  await expect(page.getByText("No se pesa (Festival)")).toHaveCount(3);
+});

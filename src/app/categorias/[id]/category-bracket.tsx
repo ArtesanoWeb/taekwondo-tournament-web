@@ -11,7 +11,8 @@ import {
   getTournament,
 } from "@/lib/api/public";
 import { WeighInBadge } from "@/components/weigh-in-badge";
-import { formatAgeRange, gradeGroupLabel } from "@/lib/categories";
+import { NoBracketNotice } from "@/components/no-bracket-notice";
+import { formatAgeRange, gradeGroupLabel, noBracket } from "@/lib/categories";
 import { formatDateTime } from "@/lib/format";
 import { genderLabels } from "@/lib/labels";
 import type { Registrant } from "@/lib/api/types";
@@ -82,13 +83,15 @@ export async function CategoryBracket({
         )
       ) : (
         <section className="flex flex-col gap-4">
-          <p className="rounded-lg border border-dashed border-zinc-300 p-4 text-center text-zinc-600 dark:border-zinc-700 dark:text-zinc-400">
-            {status === "registration_open"
-              ? "Las inscripciones están abiertas. La lista de inscritos está disponible al cerrar las inscripciones."
-              : status === "weigh_in"
-                ? "Se está pesando a los inscritos. La llave se sortea al empezar el torneo."
-                : "Esta categoría no tiene llave."}
-          </p>
+          {status && (
+            <NoBracketNotice
+              reason={noBracket(
+                status,
+                category.data,
+                registrants.ok ? registrants.data : [],
+              )}
+            />
+          )}
           {/* Before the weigh-in the API keeps the list private (403): the notice is all there is. */}
           {registrants.ok && <RegistrantList registrants={registrants.data} />}
         </section>
