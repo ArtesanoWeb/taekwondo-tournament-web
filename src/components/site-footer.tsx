@@ -10,7 +10,7 @@ async function ApiVersion() {
 
 export function SiteFooter() {
   return (
-    <footer className="hidden border-t border-zinc-200 lg:block dark:border-zinc-800">
+    <footer className="hidden border-t border-zinc-200 lg:block dark:border-zinc-800 print:hidden">
       <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-4 py-4 text-xs text-zinc-500">
         <p>
           Web v{webVersion}

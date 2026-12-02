@@ -62,7 +62,9 @@ export function HeaderFrame({ brand }: { brand: ReactNode }) {
   const pathname = usePathname();
   const hidden = hidesHeaderOnPhone(pathname);
   return (
-    <header className={hidden ? `${headerClass} max-sm:hidden` : headerClass}>
+    <header
+      className={`${headerClass} print:hidden ${hidden ? "max-sm:hidden" : ""}`}
+    >
       <div className={headerRowClass}>
         {brand}
         <div className={headerActionsClass}>
