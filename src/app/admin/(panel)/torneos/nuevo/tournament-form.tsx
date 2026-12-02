@@ -37,6 +37,7 @@ export function TournamentForm() {
         <input
           name="name"
           required
+          maxLength={150}
           autoComplete="off"
           placeholder="Copa Cochabamba"
           defaultValue={state.values?.name}
@@ -58,6 +59,7 @@ export function TournamentForm() {
         <input
           name="location"
           required
+          maxLength={150}
           placeholder="Cochabamba, Bolivia"
           defaultValue={state.values?.location}
           className={inputClass}

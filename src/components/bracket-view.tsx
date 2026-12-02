@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 
-import type { Bracket, Match } from "@/lib/api/types";
+import type { Bracket, Grade, Match } from "@/lib/api/types";
 import {
   podium,
   currentRoundIndex,
@@ -30,10 +30,13 @@ export function BracketView({
   selectableIds,
   onSelectMatch,
   clubs = {},
+  grades,
 }: {
   bracket: Bracket;
   /** Each athlete's club by athlete id, shown under the names. The bracket only has names. */
   clubs?: Record<number, string>;
+  /** Each athlete's grade by athlete id, for the match detail. Only the admin has it. */
+  grades?: Record<number, Grade>;
   /** Matches that can be tapped, for the admin. Without them the bracket is read-only. */
   selectableIds?: Set<number>;
   onSelectMatch?: (matchId: number) => void;
@@ -126,6 +129,7 @@ export function BracketView({
               ?.name ?? ""
           }
           clubs={clubs}
+          grades={grades}
           live={liveIds.has(detail.id)}
           onClose={() => setDetailId(null)}
         />

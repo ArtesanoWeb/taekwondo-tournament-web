@@ -75,7 +75,7 @@ describe("parseAthleteForm", () => {
     expect(parse({ birthDate: TODAY }).ok).toBe(true);
   });
 
-  it.each(["0", "-5", "251", "abc", "1.2.3"])(
+  it.each(["0", "-5", "251", "abc", "1.2.3", "48.05", "48,05"])(
     "rejects the weight %s",
     (weight) => {
       expect(parse({ weight })).toMatchObject({ ok: false });

@@ -8,6 +8,8 @@ import {
   rankClubs,
 } from "@/lib/ranking";
 
+import { registrantsArePublic } from "@/lib/tournaments";
+
 import { getBracket, getCategories, getRegistrants } from "./public";
 
 export type TournamentRanking = {
@@ -26,7 +28,10 @@ export type TournamentRanking = {
 export async function getTournamentRanking(
   tournament: Tournament,
 ): Promise<TournamentRanking | null> {
-  const categories = await getCategories(tournament.id);
+  const categories = await getCategories(
+    tournament.id,
+    registrantsArePublic(tournament.status),
+  );
   if (!categories.ok) return null;
   const started = tournament.status !== "draft";
 

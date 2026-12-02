@@ -8,11 +8,11 @@ import { TitleBar } from "@/components/title-bar";
 import type { Category } from "@/lib/api/types";
 import { pendingMatchCount } from "@/lib/bracket";
 import { formatAgeRange, groupByGender } from "@/lib/categories";
+import { registrantsArePublic } from "@/lib/tournaments";
 import { genderLabels } from "@/lib/labels";
 import { adminAttempt, getAdminApi } from "@/lib/session";
 
 import { StatusAction } from "../status-action";
-import { NewCategoryButton } from "./category-dialog";
 
 export default function AdminTournamentPage({
   params,
@@ -34,44 +34,62 @@ async function AdminTournamentDetail({
   const tournamentId = Number(id);
 
   const api = await getAdminApi();
-  const [tournament, categories, registrations] = await Promise.all([
+  const [tournament, registrations] = await Promise.all([
     adminAttempt(
       api.GET("/api/v1/tournaments/{tournament_id}", {
         params: { path: { tournament_id: tournamentId } },
       }),
     ),
     adminAttempt(
-      api.GET("/api/v1/categories", {
+      api.GET("/api/v1/registrations", {
         params: { query: { tournament_id: tournamentId } },
       }),
     ),
-    adminAttempt(api.GET("/api/v1/registrations")),
   ]);
 
   if (!tournament.ok) {
     if (tournament.error.status === 404) notFound();
     return <ErrorNotice message={tournament.error.message} />;
   }
-  if (!categories.ok) return <ErrorNotice message={categories.error.message} />;
   if (!registrations.ok) {
     return <ErrorNotice message={registrations.error.message} />;
   }
+
+  // Every tournament comes with the ~200 categories of its structure. Once the registration is
+  // closed, the empty ones are of no use: only those with someone registered.
+  const categories = await adminAttempt(
+    api.GET("/api/v1/categories", {
+      params: {
+        query: {
+          tournament_id: tournamentId,
+          ...(registrantsArePublic(tournament.data.status) && {
+            has_registrants: true,
+          }),
+        },
+      },
+    }),
+  );
+  if (!categories.ok) return <ErrorNotice message={categories.error.message} />;
 
   const registered = Map.groupBy(
     registrations.data,
     (registration) => registration.category_id,
   );
+  // Only the drawn ones: asking the others would be one request per empty category, for a 404.
   const brackets = await Promise.all(
     categories.data.map((category) =>
-      adminAttempt(
-        api.GET("/api/v1/categories/{category_id}/bracket", {
-          params: { path: { category_id: category.id } },
-        }),
-      ),
+      category.has_bracket
+        ? adminAttempt(
+            api.GET("/api/v1/categories/{category_id}/bracket", {
+              params: { path: { category_id: category.id } },
+            }),
+          )
+        : null,
     ),
   );
   const failed = brackets.find(
-    (bracket) => !bracket.ok && bracket.error.status !== 404,
+    (bracket) =>
+      bracket !== null && !bracket.ok && bracket.error.status !== 404,
   );
   if (failed && !failed.ok)
     return <ErrorNotice message={failed.error.message} />;
@@ -82,7 +100,7 @@ async function AdminTournamentDetail({
       const summary: CategorySummary = {
         registered: registered.get(category.id)?.length ?? 0,
         // Any other error was handled above, so a failed request here is a 404: no bracket yet.
-        pendingMatches: bracket.ok
+        pendingMatches: bracket?.ok
           ? pendingMatchCount(bracket.data.matches)
           : null,
       };
@@ -99,12 +117,7 @@ async function AdminTournamentDetail({
       />
 
       <section className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-semibold">Categorías</h2>
-          {tournament.data.status === "draft" && (
-            <NewCategoryButton tournamentId={tournament.data.id} />
-          )}
-        </div>
+        <h2 className="text-xl font-semibold">Categorías</h2>
         <CategoryGroups categories={categories.data} summaries={summaries} />
       </section>
 

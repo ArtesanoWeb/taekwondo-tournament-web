@@ -14,7 +14,6 @@ import {
 } from "@/lib/registrations";
 import { adminAttempt, getAdminApi } from "@/lib/session";
 
-import { GenerateBracket } from "./generate-bracket";
 import { RegisterAthleteButton } from "./register-athlete-dialog";
 import { RegistrationList } from "./registration-list";
 import { RegistrationsButton } from "./registrations-button";
@@ -79,6 +78,12 @@ async function AdminCategory({
       registration.athlete.club.name,
     ]),
   );
+  const grades = Object.fromEntries(
+    registrations.data.map((registration) => [
+      registration.athlete_id,
+      registration.athlete.grade,
+    ]),
+  );
 
   // The whole roster is only needed while athletes can still be registered.
   const athletes = canWithdraw(status)
@@ -135,18 +140,21 @@ async function AdminCategory({
               <ScoringBracket
                 bracket={bracket.data}
                 clubs={clubs}
+                grades={grades}
                 roundsToWin={category.data.rounds_to_win}
               />
             ) : (
-              <BracketView bracket={bracket.data} clubs={clubs} />
+              <BracketView
+                bracket={bracket.data}
+                clubs={clubs}
+                grades={grades}
+              />
             )
-          ) : status === "in_progress" && registered >= 2 ? (
-            <GenerateBracket categoryId={categoryId} registered={registered} />
           ) : (
             <p className="rounded-lg border border-dashed border-zinc-300 p-6 text-center text-zinc-600 dark:border-zinc-700 dark:text-zinc-400">
               {registered < 2
-                ? `Hacen falta al menos 2 inscritos para generar la llave (hay ${registered}).`
-                : "La llave no fue sorteada."}
+                ? "Con menos de 2 inscritos no hay llave."
+                : "La llave se sortea al iniciar el torneo."}
             </p>
           )}
         </>

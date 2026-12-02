@@ -91,6 +91,7 @@ function ClubDialog({ club, onClose }: { club?: Club; onClose: () => void }) {
           <input
             name="name"
             required
+            maxLength={120}
             autoComplete="off"
             defaultValue={name}
             className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-base outline-none focus:border-zinc-900 focus:ring-2 focus:ring-zinc-900/10 dark:border-zinc-700 dark:bg-zinc-900 dark:focus:border-zinc-100 dark:focus:ring-zinc-100/10"

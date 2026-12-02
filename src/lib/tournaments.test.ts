@@ -14,6 +14,12 @@ const tournament = (
   name: `Torneo ${id}`,
   location: "Cochabamba",
   status,
+  registration_deadline: null,
+  points_gold: 7,
+  points_silver: 3,
+  points_bronze: 1,
+  points_without_fight: 1,
+  points_festival: 7,
 });
 
 describe("sortByMostRecent", () => {

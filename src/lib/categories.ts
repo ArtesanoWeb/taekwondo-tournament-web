@@ -9,6 +9,12 @@ export function formatAgeRange(minAge: number, maxAge?: number | null): string {
   return `${minAge} a ${maxAge} años`;
 }
 
+/** The category's grade group (`Principiantes`, `Avanzados`…), or `Festival`, which has none. */
+export function gradeGroupLabel(category: Category): string | null {
+  if (category.is_festival) return "Festival";
+  return category.grade_group_name ?? null;
+}
+
 function byAgeThenWeight(a: Category, b: Category): number {
   const maxWeight = (category: Category) =>
     category.max_weight ?? Number.POSITIVE_INFINITY;

@@ -1,5 +1,5 @@
-// The belt of each grade: its color and, for the grades in between, the next color on the
-// lower half (the belt split lengthwise, like the real two-tone belts).
+// The belt of each grade: its color and, for the grades in between, the color of the grade it's
+// heading to on the upper half (the belt split lengthwise, like the real two-tone belts).
 // From the lowest grade (10.º Kup, white) to Dan (black).
 
 import type { Grade } from "@/lib/api/types";

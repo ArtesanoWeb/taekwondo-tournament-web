@@ -12,12 +12,15 @@ const category = (id: number, overrides: Partial<Category> = {}): Category => ({
   age_label: "Cadete",
   min_age: 12,
   max_age: 14,
-  belt_group: "color",
+  grade_group_id: 1,
+  grade_group_name: "Principiantes",
+  name: "Principiantes · Cadete · Masculino · Hasta 45kg",
   weight_label: "Hasta 45kg",
   min_weight: null,
   max_weight: 45,
   rounds_to_win: 2,
   has_bracket: false,
+  is_festival: false,
   ...overrides,
 });
 

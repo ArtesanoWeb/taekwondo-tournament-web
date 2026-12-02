@@ -16,29 +16,40 @@ test("un torneo en curso: categorías, llave en vivo y detalle de un combate", a
     page.getByRole("link", { name: /Ranking de clubes/ }),
   ).toBeVisible();
 
-  // Cadete · Hasta 45kg: 8 athletes and 5 matches played, so there are matches being fought.
-  await page.getByRole("link", { name: /Cadete · Hasta 45kg/ }).click();
+  // Cadete · 41.1–45 kg: 8 athletes and 4 matches played, so there are matches being fought.
+  await page.getByRole("link", { name: /Cadete · 41\.1–45 kg/ }).click();
   await expect(page.getByText("Combate en curso").first()).toBeVisible();
 
-  // The first match of the bracket is finished: its detail lists the rounds.
-  await page
-    .getByRole("button", { name: /^Ver combate:/ })
-    .first()
-    .click();
+  // The draw is random, so the matches are opened one by one: one was won without a fight (its
+  // rival didn't show up at the weigh-in) and the others played lists their rounds.
+  const matches = page.getByRole("button", { name: /^Ver combate:/ });
   const detail = page.getByRole("dialog");
-  await expect(detail.getByText("Finalizado")).toBeVisible();
-  await expect(
-    detail.getByRole("rowheader", { name: "Round 1" }),
-  ).toBeVisible();
-  await expect(detail.getByText(/^Ganó .+, \d rounds a \d\.$/)).toBeVisible();
-  await detail.getByRole("button", { name: "Cerrar" }).click();
-  await expect(detail).toBeHidden();
+  let walkovers = 0;
+  let fought = 0;
+  for (let i = 0; i < (await matches.count()); i++) {
+    await matches.nth(i).click();
+    await expect(detail).toBeVisible();
+    if ((await detail.textContent())?.includes("Ganado sin pelear")) {
+      walkovers += 1;
+    } else if (
+      await detail.getByRole("rowheader", { name: "Round 1" }).isVisible()
+    ) {
+      await expect(
+        detail.getByText(/^Ganó .+, \d rounds a \d\.$/),
+      ).toBeVisible();
+      fought += 1;
+    }
+    await detail.getByRole("button", { name: "Cerrar" }).click();
+    await expect(detail).toBeHidden();
+  }
+  expect(walkovers).toBe(1);
+  expect(fought).toBeGreaterThan(0);
 });
 
 test("un torneo finalizado: podio y ranking de clubes", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: /Copa Invierno 2025/ }).click();
-  await page.getByRole("link", { name: /Cadete · Hasta 45kg/ }).click();
+  await page.getByRole("link", { name: /Copa Invierno 2026/ }).click();
+  await page.getByRole("link", { name: /Cadete · 41\.1–45 kg/ }).click();
   await expect(page.getByText("Campeón")).toBeVisible();
 
   await page.goBack();
@@ -50,7 +61,8 @@ test("un torneo finalizado: podio y ranking de clubes", async ({ page }) => {
   await expect(clubs.first()).toContainText("7");
 });
 
-test("un torneo con inscripciones abiertas: inscritos sin llave ni ranking", async ({
+// The public list doesn't show `registration_open` tournaments yet: comes back with #149.
+test.fixme("un torneo con inscripciones abiertas: inscritos sin llave ni ranking", async ({
   page,
 }) => {
   await page.goto("/");

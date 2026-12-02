@@ -17,8 +17,8 @@ import { parseRoundPoints, type RoundPoints } from "@/lib/scoring";
 import { addRound, type RoundState } from "./actions";
 
 type MatchScoreFormProps = {
-  /** Sent along so the action can refresh that category on the public site. */
-  categoryId: number;
+  /** Sent along so the action can refresh that category on the public site. Null in an exhibition bracket. */
+  categoryId: number | null;
   match: Match;
   roundName: string;
   roundsToWin: number;
@@ -78,7 +78,7 @@ export function MatchScoreForm({
 
   return (
     <form ref={formRef} action={formAction} className="flex flex-col gap-4">
-      <input type="hidden" name="categoryId" value={categoryId} />
+      <input type="hidden" name="categoryId" value={categoryId ?? ""} />
       <input type="hidden" name="matchId" value={match.id} />
       <input type="hidden" name="roundNumber" value={nextRound} />
       <div className="flex items-baseline justify-between gap-3 text-sm">
@@ -186,13 +186,16 @@ function PointsInput({
 }: PointsInputProps) {
   return (
     <label className="flex min-w-0 flex-col justify-between gap-2">
-      <span className="flex items-center gap-2 text-sm">
+      <span className="flex items-start gap-2 text-sm">
         <span
           aria-hidden
-          className={`h-8 w-1.5 shrink-0 rounded-sm ${color === "red" ? "bg-hong" : "bg-chung"}`}
+          className={`mt-0.5 h-8 w-1.5 shrink-0 rounded-sm ${color === "red" ? "bg-hong" : "bg-chung"}`}
         />
         <span className="flex min-w-0 flex-col">
-          <span className="line-clamp-2 font-medium break-words">{name}</span>
+          {/* Always two lines tall, so a long name doesn't push its side lower than the other. */}
+          <span className="line-clamp-2 min-h-[2lh] font-medium break-words">
+            {name}
+          </span>
           <span className="text-xs text-zinc-500">
             {color === "red" ? "Rojo" : "Azul"} · {roundsWon}{" "}
             {roundsWon === 1 ? "round ganado" : "rounds ganados"}
