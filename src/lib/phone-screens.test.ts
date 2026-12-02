@@ -27,6 +27,7 @@ describe("phone screens", () => {
     expect(hidesBottomNavOnPhone("/admin/torneos/4")).toBe(true);
     expect(hidesBottomNavOnPhone("/admin/categorias/10")).toBe(true);
     expect(hidesBottomNavOnPhone("/admin/exhibiciones/3")).toBe(true);
+    expect(hidesBottomNavOnPhone("/admin/torneos/3/estructura")).toBe(true);
     expect(hidesBottomNavOnPhone("/admin/rankings/4")).toBe(true);
   });
 
