@@ -363,6 +363,19 @@ test.describe("ciclo de un torneo en el admin", () => {
     await expect(visitor.getByText("Combate en curso")).toHaveCount(0);
   });
 
+  test("imprimir el acta de la categoría terminada", async ({ page }) => {
+    await page.goto(`/admin/categorias/${categoryId}`);
+    await page.getByRole("link", { name: "Imprimir acta" }).click();
+    await expect(page).toHaveURL(/\/acta$/);
+    await expect(page.getByText("Acta de resultados")).toBeVisible();
+    const sheet = page.getByRole("article");
+    await expect(sheet).toContainText(`Copa E2E ${suffix}`);
+    await expect(sheet).toContainText("9–4 · 9–4");
+    await expect(sheet).toContainText(/Ganó .+, 2 rounds a 0/);
+    await expect(sheet).toContainText("Oro");
+    await expect(page.getByRole("button", { name: "Imprimir" })).toBeVisible();
+  });
+
   test("el ranking usa los puntos del torneo", async ({ page }) => {
     await page.goto(`/torneos/${tournamentId}/ranking`);
     await expect(page.getByText(/^Puntos: Oro 10 · Plata 3/)).toBeVisible();

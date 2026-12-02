@@ -126,3 +126,15 @@ test("categorías sin llave: campeón sin pelea y Festival", async ({ page }) =>
   ).toBeVisible();
   await expect(page.getByText("No se pesa (Festival)")).toHaveCount(3);
 });
+
+test("el reglamento, desde el encabezado", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Reglamento" }).first().click();
+  await expect(page).toHaveURL(/\/reglamento$/);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Reglamento" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Cómo se gana un combate" }),
+  ).toBeVisible();
+});

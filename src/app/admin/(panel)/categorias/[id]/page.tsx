@@ -1,7 +1,11 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import Link from "next/link";
+
 import { BracketView } from "@/components/bracket-view";
+import { secondaryButtonClass } from "@/components/button-classes";
+import { isBracketDone } from "@/lib/acta";
 import { getCategoryPodium } from "@/lib/api/ranking";
 import { ErrorNotice } from "@/components/error-notice";
 import { LoadingNotice } from "@/components/loading-notice";
@@ -153,7 +157,17 @@ async function AdminCategory({
         </section>
       ) : (
         <>
-          <RegistrationsButton registrations={roster} />
+          <div className="flex flex-wrap items-center gap-3">
+            <RegistrationsButton registrations={roster} />
+            {bracket.ok && isBracketDone(bracket.data.matches) && (
+              <Link
+                href={`/admin/categorias/${categoryId}/acta`}
+                className={secondaryButtonClass}
+              >
+                Imprimir acta
+              </Link>
+            )}
+          </div>
           {status === "finished" && (
             <p
               role="status"
