@@ -139,6 +139,22 @@ async function AdminTournamentDetail({
         )
       : null,
   ]);
+  // What still has matches to play, so «Finalizar torneo» says it can't before asking: the same
+  // brackets the API would name in its 409.
+  const unfinished =
+    status === "in_progress"
+      ? [
+          ...categories.data
+            .filter(
+              (category) =>
+                (summaries.get(category.id)?.pendingMatches ?? 0) > 0,
+            )
+            .map((category) => category.name),
+          ...(exhibitions?.ok ? exhibitions.data : [])
+            .filter((bracket) => pendingMatchCount(bracket.matches) > 0)
+            .map((bracket) => bracket.name ?? "Exhibición"),
+        ]
+      : [];
   const preparing = status === "draft" || status === "registration_open";
   const weighIn = countByFilter(registrations.data);
 
@@ -159,7 +175,11 @@ async function AdminTournamentDetail({
           {status === "weigh_in" && (
             <WeighInCard tournamentId={tournament.data.id} counts={weighIn} />
           )}
-          <StatusAction tournament={tournament.data} weighIn={weighIn} />
+          <StatusAction
+            tournament={tournament.data}
+            weighIn={weighIn}
+            unfinished={unfinished}
+          />
         </section>
       )}
 

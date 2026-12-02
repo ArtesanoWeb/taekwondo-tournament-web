@@ -96,6 +96,23 @@ test.describe("llaves de exhibición", () => {
     ).toBeVisible();
   });
 
+  test("finalizar con combates por jugar: dice qué falta, sin confirmar", async ({
+    page,
+  }) => {
+    await page.goto(`/admin/torneos/${tournamentId}`);
+    await page.getByRole("button", { name: "Finalizar torneo" }).click();
+    const alert = page.getByRole("alertdialog", {
+      name: "No se puede finalizar el torneo",
+    });
+    await expect(alert).toContainText("con combates por jugar");
+    await expect(alert).toContainText("Cadete · Masculino · 41.1–45 kg");
+    await expect(
+      page.getByRole("button", { name: "Sí, finalizar" }),
+    ).toBeHidden();
+    await alert.getByRole("button", { name: "Aceptar" }).click();
+    await expect(alert).toBeHidden();
+  });
+
   test("borrar una exhibición sin rounds", async ({ page }) => {
     const name = `Para borrar ${suffix}`;
     await drawExhibition(page, tournamentId, name);
