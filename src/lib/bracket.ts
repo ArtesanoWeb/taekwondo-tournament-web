@@ -85,7 +85,12 @@ export function currentRoundIndex(rounds: Round[]): number {
   return index === -1 ? Math.max(rounds.length - 1, 0) : index;
 }
 
-export type BracketStats = { matches: number; athletes: number };
+export type BracketStats = {
+  matches: number;
+  athletes: number;
+  /** Matches still to be fought, those waiting for an earlier result included. */
+  pending: number;
+};
 
 /** Matches that aren't fought: a bye, one won without a fight, one without contest. */
 const NOT_FOUGHT: Match["status"][] = ["bye", "walkover", "no_contest"];
@@ -98,7 +103,11 @@ export function bracketStats(matches: Match[]): BracketStats {
       .flatMap((match) => [match.athlete_red_id, match.athlete_blue_id])
       .filter((id) => id !== null),
   );
-  return { matches: fought.length, athletes: athletes.size };
+  return {
+    matches: fought.length,
+    athletes: athletes.size,
+    pending: pendingMatchCount(matches),
+  };
 }
 
 export type RoundRow = {

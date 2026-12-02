@@ -261,6 +261,7 @@ function CategoryGroups({
                       {formatRegistered(registered.get(category.id)!)}
                     </span>
                   )}
+                  {categoryStats && <PendingMatches stats={categoryStats} />}
                 </div>
                 {categoryStats !== undefined && (
                   <BracketStatsSummary
@@ -277,4 +278,22 @@ function CategoryGroups({
       </ul>
     </div>
   ));
+}
+
+/** While it's being played: how many matches the category still has, or that it's over. */
+function PendingMatches({ stats }: { stats: BracketStats }) {
+  if (stats.pending === 0) {
+    return (
+      <span className="text-sm font-medium text-amber-700 dark:text-amber-400">
+        Llave terminada
+      </span>
+    );
+  }
+  return (
+    <span className="text-sm font-medium text-emerald-700 dark:text-emerald-400">
+      {stats.pending === 1
+        ? "1 combate pendiente"
+        : `${stats.pending} combates pendientes`}
+    </span>
+  );
 }
