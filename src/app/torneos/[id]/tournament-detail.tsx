@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import { BracketStatsSummary } from "@/components/bracket-stats";
 import { ErrorNotice } from "@/components/error-notice";
+import { ExhibitionLink } from "@/components/exhibition-link";
 import { RankingLink } from "@/components/ranking-link";
 import { LiveRefresh } from "@/components/live-refresh";
 import { TitleBar } from "@/components/title-bar";
@@ -10,6 +11,7 @@ import { TournamentStatusBadge } from "@/components/tournament-status-badge";
 import {
   getBracket,
   getCategories,
+  getExhibitionBrackets,
   getRegistrants,
   getTournament,
 } from "@/lib/api/public";
@@ -55,6 +57,10 @@ export async function TournamentDetail({
     tournament.data.status === "in_progress" && categories.ok
       ? await fetchCategoryStats(categories.data)
       : undefined;
+  const exhibitions =
+    status === "in_progress" || status === "finished"
+      ? await getExhibitionBrackets(tournamentId)
+      : null;
   // During the weigh-in there are no brackets yet: how many are registered in each category.
   const registered =
     status === "weigh_in" && categories.ok
@@ -104,6 +110,23 @@ export async function TournamentDetail({
           <ErrorNotice message={categories.error.message} />
         )}
       </section>
+
+      {/* Only once there is one: most tournaments won't have any. */}
+      {exhibitions?.ok && exhibitions.data.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-xl font-semibold">Exhibición</h2>
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {exhibitions.data.map((bracket) => (
+              <li key={bracket.id}>
+                <ExhibitionLink
+                  bracket={bracket}
+                  href={`/exhibiciones/${bracket.id}`}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </>
   );
 }

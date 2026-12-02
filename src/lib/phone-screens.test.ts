@@ -9,6 +9,8 @@ describe("phone screens", () => {
     expect(hidesHeaderOnPhone("/admin/categorias/10")).toBe(true);
     expect(hidesHeaderOnPhone("/torneos/4")).toBe(true);
     expect(hidesHeaderOnPhone("/categorias/10")).toBe(true);
+    expect(hidesHeaderOnPhone("/exhibiciones/3")).toBe(true);
+    expect(hidesHeaderOnPhone("/admin/exhibiciones/3")).toBe(true);
     expect(hidesHeaderOnPhone("/torneos/4/ranking")).toBe(true);
     expect(hidesHeaderOnPhone("/admin/rankings/4")).toBe(true);
   });
@@ -24,6 +26,7 @@ describe("phone screens", () => {
     expect(hidesBottomNavOnPhone("/admin/torneos/nuevo")).toBe(true);
     expect(hidesBottomNavOnPhone("/admin/torneos/4")).toBe(true);
     expect(hidesBottomNavOnPhone("/admin/categorias/10")).toBe(true);
+    expect(hidesBottomNavOnPhone("/admin/exhibiciones/3")).toBe(true);
     expect(hidesBottomNavOnPhone("/admin/rankings/4")).toBe(true);
   });
 

@@ -21,6 +21,7 @@ import { adminAttempt, getAdminApi } from "@/lib/session";
 import { StatusAction } from "../status-action";
 
 import { DeadlineCard } from "./deadline-card";
+import { ExhibitionSection } from "./exhibition-section";
 import { PointsCard } from "./points-card";
 
 export default function AdminTournamentPage({
@@ -118,6 +119,26 @@ async function AdminTournamentDetail({
   );
 
   const { status } = tournament.data;
+  const started = status === "in_progress" || status === "finished";
+  const path = { params: { path: { tournament_id: tournamentId } } };
+  const [exhibitions, candidates] = await Promise.all([
+    started
+      ? adminAttempt(
+          api.GET(
+            "/api/v1/tournaments/{tournament_id}/exhibition-brackets",
+            path,
+          ),
+        )
+      : null,
+    status === "in_progress"
+      ? adminAttempt(
+          api.GET(
+            "/api/v1/tournaments/{tournament_id}/exhibition-candidates",
+            path,
+          ),
+        )
+      : null,
+  ]);
   const preparing = status === "draft" || status === "registration_open";
   const weighIn = countByFilter(registrations.data);
 
@@ -140,6 +161,14 @@ async function AdminTournamentDetail({
           )}
           <StatusAction tournament={tournament.data} weighIn={weighIn} />
         </section>
+      )}
+
+      {exhibitions && (
+        <ExhibitionSection
+          tournamentId={tournamentId}
+          brackets={exhibitions}
+          candidates={candidates}
+        />
       )}
 
       <section className="flex flex-col gap-4">

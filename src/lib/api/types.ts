@@ -15,6 +15,8 @@ export type RoundScore = Schemas["RoundScoreRead"];
 /** A category's medals as the API decides them, `null` while undecided. */
 export type CategoryPodium = Schemas["CategoryPodiumRead"];
 export type PodiumAthlete = Schemas["PodiumAthleteRead"];
+/** A champion without a fight who can be put in an exhibition bracket. */
+export type ExhibitionCandidate = Schemas["ExhibitionCandidateRead"];
 /** One club's line in a tournament's ranking. */
 export type ClubRankingRow = Schemas["ClubRankingRead"];
 

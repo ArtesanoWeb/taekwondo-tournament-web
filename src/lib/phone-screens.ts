@@ -8,6 +8,7 @@ const adminScreensWithoutBottomNav = [
   /^\/admin\/torneos\/\d+$/,
   /^\/admin\/torneos\/\d+\/pesaje$/,
   /^\/admin\/categorias\/\d+$/,
+  /^\/admin\/exhibiciones\/\d+$/,
   /^\/admin\/rankings\/\d+$/,
 ];
 
@@ -16,6 +17,7 @@ const screensWithoutHeader = [
   // The public site's detail pages.
   /^\/torneos\/\d+$/,
   /^\/categorias\/\d+$/,
+  /^\/exhibiciones\/\d+$/,
   /^\/torneos\/\d+\/ranking$/,
 ];
 
