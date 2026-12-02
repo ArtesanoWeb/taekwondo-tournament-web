@@ -134,8 +134,14 @@ export function podium(
   const semifinal = inRound(finalRound - 1);
   return {
     gold,
-    // Only someone who lost fighting: not a rival who didn't show up (#153 takes the API's rules).
-    silver: final?.status === "finished" ? opponent(final, gold.id) : null,
+    // Someone who lost the final fighting, or who reached it and didn't show up; not an
+    // automatic walkover's empty side (#153 takes the rest of the API's rules).
+    silver:
+      final &&
+      (final.status === "finished" ||
+        (final.status === "walkover" && final.forfeited_athlete_id))
+        ? opponent(final, gold.id)
+        : null,
     bronze:
       semifinal && semifinal.status === "finished"
         ? opponent(semifinal, gold.id)

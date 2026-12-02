@@ -306,6 +306,20 @@ describe("podium", () => {
     expect(podium(matches)).toEqual({ gold: ana, silver: bea, bronze: null });
   });
 
+  it("keeps silver for a finalist who didn't show up to the final", () => {
+    const { ana, bea, caro, dani } = people;
+    const matches = [
+      fight(1, 1, 0, ana, caro, ana),
+      fight(2, 1, 1, bea, dani, bea),
+      {
+        ...fight(3, 2, 0, ana, bea, bea),
+        status: "walkover" as const,
+        forfeited_athlete_id: ana.id,
+      },
+    ];
+    expect(podium(matches)).toEqual({ gold: bea, silver: ana, bronze: dani });
+  });
+
   it("is null until the final is over", () => {
     const { ana, bea, caro, dani } = people;
     const matches = [

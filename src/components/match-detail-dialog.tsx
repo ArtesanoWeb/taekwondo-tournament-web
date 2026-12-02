@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 
 import { Belt } from "@/components/belt";
 import type { Grade, Match } from "@/lib/api/types";
@@ -21,6 +21,7 @@ export function MatchDetailDialog({
   grades = {},
   live,
   onClose,
+  actions,
 }: {
   match: Match;
   /** «Semifinal», «Final»… */
@@ -31,6 +32,8 @@ export function MatchDetailDialog({
   /** Ready to be fought: shown as the match being played. */
   live: boolean;
   onClose: () => void;
+  /** Buttons for the admin, at the bottom. */
+  actions?: ReactNode;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -57,8 +60,10 @@ export function MatchDetailDialog({
         color === "red"
           ? match.athlete_red_disqualified
           : match.athlete_blue_disqualified,
+      absent: id !== null && match.forfeited_athlete_id === id,
     };
   });
+  const absent = sides.find((side) => side.absent);
   const winner = sides.find((side) => side.isWinner);
   const status = live ? "Combate en curso" : matchStatusLabels[match.status];
 
@@ -147,6 +152,11 @@ export function MatchDetailDialog({
                     No pasó el pesaje
                   </span>
                 )}
+                {side.absent && (
+                  <span className="text-xs font-medium text-zinc-600 dark:text-zinc-300">
+                    No se presentó
+                  </span>
+                )}
                 {side.grade && (
                   <span className="mt-0.5 flex items-center gap-1.5 text-xs text-zinc-500">
                     <Belt grade={side.grade} className="h-3.5 w-9 shrink-0" />
@@ -180,9 +190,11 @@ export function MatchDetailDialog({
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
             {winner?.name ?? "El atleta"} gana sin pelear y pasa a la siguiente
             ronda: su rival{" "}
-            {sides.some((side) => side.disqualified)
-              ? "no pasó el pesaje"
-              : "no llegó a este combate"}
+            {absent
+              ? `${absent.name} no se presentó`
+              : sides.some((side) => side.disqualified)
+                ? "no pasó el pesaje"
+                : "no llegó a este combate"}
             .
           </p>
         ) : match.status === "no_contest" ? (
@@ -245,6 +257,8 @@ export function MatchDetailDialog({
             rounds a {Math.min(won.red, won.blue)}.
           </p>
         )}
+
+        {actions}
       </div>
     </dialog>
   );

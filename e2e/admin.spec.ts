@@ -237,6 +237,41 @@ test.describe("ciclo de un torneo en el admin", () => {
     await expect(page.getByRole("button", { name: /^Anotar: / })).toBeVisible();
   });
 
+  test("no se presenta y deshacer", async ({ page }) => {
+    await page.goto(`/admin/categorias/${categoryId}`);
+    await page.getByRole("button", { name: /^Anotar: / }).click();
+    const score = page.getByRole("dialog", { name: /^Anotar / });
+    const absent = score.getByRole("button", { name: / no se presenta$/ });
+    await expect(absent).toHaveCount(2);
+    await absent.first().click();
+    await page
+      .getByRole("dialog", { name: / no se presenta\?$/ })
+      .getByRole("button", { name: "Sí, no se presenta" })
+      .click();
+
+    // The other one wins without fighting; the absent one keeps silver in the final.
+    await expect(page.getByText("Campeón")).toBeVisible();
+    await expect(page.getByText("AUSENTE")).toBeVisible();
+
+    await page.getByRole("button", { name: /^Ver combate: / }).click();
+    const detail = page.getByRole("dialog", { name: /Combate 1$/ });
+    await expect(
+      detail.getByText("No se presentó", { exact: true }),
+    ).toBeVisible();
+    await detail
+      .getByRole("button", { name: "Deshacer «No se presenta»" })
+      .click();
+    await page
+      .getByRole("dialog", { name: "¿Deshacer «No se presenta»?" })
+      .getByRole("button", { name: "Sí, deshacer" })
+      .click();
+
+    // Pending again, ready to be scored.
+    await expect(detail).toBeHidden();
+    await expect(page.getByRole("button", { name: /^Anotar: / })).toBeVisible();
+    await expect(page.getByText("AUSENTE")).toHaveCount(0);
+  });
+
   test("anotar la final y verla en vivo en el sitio público", async ({
     page,
     context,
