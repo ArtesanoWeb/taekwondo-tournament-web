@@ -15,7 +15,10 @@ import {
 import { registrantsArePublic } from "@/lib/tournaments";
 import { genderLabels } from "@/lib/labels";
 import { countByFilter, type WeighInFilter } from "@/lib/weigh-in";
-import { primaryButtonClass } from "@/components/button-classes";
+import {
+  primaryButtonClass,
+  secondaryButtonClass,
+} from "@/components/button-classes";
 import { adminAttempt, getAdminApi } from "@/lib/session";
 
 import { StatusAction } from "../status-action";
@@ -171,6 +174,12 @@ async function AdminTournamentDetail({
       {status !== "finished" && (
         <section className="flex flex-col gap-3">
           {preparing && <DeadlineCard tournament={tournament.data} />}
+          {status === "draft" && (
+            <StructureCard
+              tournamentId={tournamentId}
+              categories={categories.data.length}
+            />
+          )}
           {status === "draft" && <PointsCard tournament={tournament.data} />}
           {status === "weigh_in" && (
             <WeighInCard tournamentId={tournament.data.id} counts={weighIn} />
@@ -196,6 +205,42 @@ async function AdminTournamentDetail({
         <CategoryGroups categories={categories.data} summaries={summaries} />
       </section>
     </>
+  );
+}
+
+/** The way into the category structure, the only moment it can change. */
+function StructureCard({
+  tournamentId,
+  categories,
+}: {
+  tournamentId: number;
+  categories: number;
+}) {
+  return (
+    <section
+      aria-labelledby="estructura"
+      className="flex items-center justify-between gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800"
+    >
+      <div className="flex min-w-0 flex-col gap-1">
+        <h2
+          id="estructura"
+          className="text-sm font-medium text-zinc-600 dark:text-zinc-400"
+        >
+          Estructura de categorías
+        </h2>
+        <p className="text-lg font-semibold">{categories} categorías</p>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          Grupos de grado, edades y pesos. Se puede cambiar hasta abrir las
+          inscripciones.
+        </p>
+      </div>
+      <Link
+        href={`/admin/torneos/${tournamentId}/estructura`}
+        className={`${secondaryButtonClass} shrink-0`}
+      >
+        Editar
+      </Link>
+    </section>
   );
 }
 

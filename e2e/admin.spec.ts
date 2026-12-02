@@ -131,6 +131,40 @@ test.describe("ciclo de un torneo en el admin", () => {
     await expect(card.getByRole("definition").first()).toHaveText("10");
   });
 
+  test("estructura de categorías: vista previa y guardar", async ({ page }) => {
+    await page.goto(`/admin/torneos/${tournamentId}`);
+    await page
+      .getByRole("region", { name: "Estructura de categorías" })
+      .getByRole("link", { name: "Editar" })
+      .click();
+    await expect(page).toHaveURL(/\/estructura$/);
+    const save = page.getByRole("button", { name: "Guardar estructura" });
+    await expect(save).toBeDisabled();
+
+    // What can't be read is said before asking the API.
+    const firstName = page.getByLabel("Nombre").first();
+    const male = page.getByLabel("Pesos masculino (kg)").first();
+    const original = await male.inputValue();
+    await male.fill(`${original}, 99.05`);
+    await page.getByRole("button", { name: "Ver vista previa" }).click();
+    await expect(page.getByText(/«99\.05» no es un peso/)).toBeVisible();
+    await male.fill(original);
+
+    // A new name keeps the same categories: the preview says how many, then it saves.
+    const name = await firstName.inputValue();
+    await firstName.fill(`${name} E2E`);
+    await page.getByRole("button", { name: "Ver vista previa" }).click();
+    await expect(
+      page.getByText(/^Estructura válida: quedarían \d+ categorías/),
+    ).toBeVisible();
+    await save.click();
+    await page
+      .getByRole("dialog", { name: "¿Guardar la estructura?" })
+      .getByRole("button", { name: "Sí, guardar" })
+      .click();
+    await expect(page).toHaveURL(new RegExp(`/admin/torneos/${tournamentId}$`));
+  });
+
   test("fijar la fecha límite y abrir las inscripciones", async ({ page }) => {
     await page.goto(`/admin/torneos/${tournamentId}`);
     // Without a deadline the registration can't be opened.
