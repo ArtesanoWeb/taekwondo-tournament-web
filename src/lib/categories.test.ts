@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { Category } from "@/lib/api/types";
+import type { Category, Registrant } from "@/lib/api/types";
 
-import { formatAgeRange, groupByGender } from "./categories";
+import { formatAgeRange, groupByGender, noBracket } from "./categories";
 
 const category = (id: number, overrides: Partial<Category> = {}): Category => ({
   id,
@@ -12,12 +12,15 @@ const category = (id: number, overrides: Partial<Category> = {}): Category => ({
   age_label: "Cadete",
   min_age: 12,
   max_age: 14,
-  belt_group: "color",
+  grade_group_id: 1,
+  grade_group_name: "Principiantes",
+  name: "Principiantes · Cadete · Masculino · Hasta 45kg",
   weight_label: "Hasta 45kg",
   min_weight: null,
   max_weight: 45,
   rounds_to_win: 2,
   has_bracket: false,
+  is_festival: false,
   ...overrides,
 });
 
@@ -52,5 +55,47 @@ describe("groupByGender", () => {
       category(3, { min_age: 12, max_weight: 45 }),
     ]);
     expect(male.categories.map((c) => c.id)).toEqual([3, 2, 1]);
+  });
+});
+
+describe("noBracket", () => {
+  const athlete = (weigh_in_status: Registrant["weigh_in_status"]) => ({
+    name: "Ana Rojas",
+    club: "Halcones",
+    weigh_in_status,
+  });
+  const regular = { is_festival: false };
+
+  it("hides who is registered before the weigh-in", () => {
+    expect(noBracket("registration_open", regular, [])).toEqual({
+      kind: "registration_open",
+    });
+  });
+
+  it("during the weigh-in says whether it's Festival or a single registrant", () => {
+    expect(noBracket("weigh_in", regular, [athlete("pending")])).toEqual({
+      kind: "weigh_in",
+      festival: false,
+      single: true,
+    });
+    expect(noBracket("weigh_in", { is_festival: true }, [])).toMatchObject({
+      festival: true,
+    });
+  });
+
+  it("once started: Festival, champion without a fight, or nobody", () => {
+    expect(
+      noBracket("in_progress", { is_festival: true }, [
+        athlete("not_required"),
+      ]),
+    ).toEqual({ kind: "festival" });
+    expect(noBracket("finished", regular, [athlete("cleared")])).toEqual({
+      kind: "champion",
+      athlete: { name: "Ana Rojas", club: "Halcones" },
+    });
+    expect(noBracket("in_progress", regular, [athlete("no_show")])).toEqual({
+      kind: "no_champion",
+    });
+    expect(noBracket("in_progress", regular, [])).toEqual({ kind: "empty" });
   });
 });

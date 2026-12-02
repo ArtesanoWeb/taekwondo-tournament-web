@@ -29,7 +29,7 @@ export function SiteHeader() {
     // The route is request data under Cache Components; the fallback keeps the header in the shell.
     <Suspense
       fallback={
-        <header className={headerClass}>
+        <header className={`${headerClass} print:hidden`}>
           <div className={headerRowClass}>
             {brand}
             <div className={headerActionsClass}>

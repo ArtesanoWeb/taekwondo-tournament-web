@@ -1,12 +1,35 @@
-import { expect, type Page, test } from "@playwright/test";
+import {
+  type APIRequestContext,
+  expect,
+  type Page,
+  test,
+} from "@playwright/test";
 
-// A tournament's whole life in the admin, step by step: create it, add a category and two
-// athletes, register them, start it, draw the bracket and score the final. Each project (phone
-// and PC) creates its own data, with names that don't repeat between runs.
+// A tournament's whole life in the admin, step by step: create it, create two athletes, set the
+// deadline and open the registration, register them, move to the weigh-in and weigh them (one at a
+// second weigh-in), start it
+// (which draws the bracket) and score the final. Each project (phone and
+// PC) creates its own data, with names that don't repeat between runs.
 
 const API_URL = process.env.E2E_API_URL ?? "http://localhost:8001";
 
 test.describe.configure({ mode: "serial" });
+
+/** Calls to the API as the admin, for the steps the test doesn't go through on screen. */
+async function adminApi(request: APIRequestContext) {
+  const login = await request.post(`${API_URL}/api/v1/auth/login`, {
+    form: { username: "admin", password: "admin" },
+  });
+  const { access_token } = await login.json();
+  return async (method: "get" | "post", path: string, data?: object) => {
+    const response = await request[method](`${API_URL}/api/v1${path}`, {
+      headers: { Authorization: `Bearer ${access_token}` },
+      data,
+    });
+    expect(response.ok(), `${method} ${path}`).toBe(true);
+    return response.json();
+  };
+}
 
 async function login(page: Page) {
   await page.goto("/admin/login");
@@ -50,29 +73,6 @@ test.describe("ciclo de un torneo en el admin", () => {
     tournamentId = Number(new URL(page.url()).searchParams.get("creado"));
   });
 
-  test("crear una categoría", async ({ page }) => {
-    await page.goto(`/admin/torneos/${tournamentId}`);
-    await page.getByRole("button", { name: "Nueva categoría" }).click();
-    const form = page.getByRole("dialog", { name: "Nueva categoría" });
-    await form.getByLabel("Género").selectOption({ label: "Femenino" });
-    await form.getByLabel("Nombre de la edad").fill("Cadete");
-    await form.getByLabel("Edad mínima").fill("12");
-    await form.getByLabel("Edad máxima (opcional)").fill("14");
-    await form.getByLabel("Cinturón").selectOption("color");
-    await form.getByLabel("Nombre del peso").fill("Hasta 50kg");
-    await form.getByLabel("Peso máximo (opcional)").fill("50");
-    await form.getByLabel("Rounds para ganar").fill("2");
-    await form.getByRole("button", { name: "Crear categoría" }).click();
-    await page
-      .getByRole("dialog", { name: "¿Crear la categoría?" })
-      .getByRole("button", { name: "Sí, crear" })
-      .click();
-
-    const link = page.getByRole("link", { name: /Cadete · Hasta 50kg/ });
-    await expect(link).toBeVisible();
-    categoryId = Number((await link.getAttribute("href"))?.split("/").at(-1));
-  });
-
   test("crear dos atletas (uno desde el formulario, con su cinturón)", async ({
     page,
     request,
@@ -107,19 +107,112 @@ test.describe("ciclo de un torneo en el admin", () => {
         name: athletes[1],
         birth_date: "2013-08-20",
         gender: "female",
-        grade: "kup_5",
-        weight_kg: 46,
+        grade: "kup_6",
+        weight_kg: 43.5,
         club_id: clubs.at(-1).id,
       },
     });
     expect(created.ok()).toBe(true);
   });
 
-  test("inscribir a las dos en la categoría", async ({ page }) => {
+  test("cambiar los puntos del ranking en preparación", async ({ page }) => {
+    await page.goto(`/admin/torneos/${tournamentId}`);
+    const card = page.getByRole("region", {
+      name: "Puntos del ranking de clubes",
+    });
+    await card.getByRole("button", { name: "Editar" }).click();
+    const form = page.getByRole("dialog", { name: "Cambiar los puntos" });
+    await form.getByRole("textbox", { name: /^Oro/ }).fill("10");
+    await form.getByRole("button", { name: "Guardar" }).click();
+    const confirm = page.getByRole("dialog", { name: "¿Guardar los puntos?" });
+    await expect(confirm).toContainText("10");
+    await confirm.getByRole("button", { name: "Sí, guardar" }).click();
+    await expect(form).toBeHidden();
+    await expect(card.getByRole("definition").first()).toHaveText("10");
+  });
+
+  test("estructura de categorías: vista previa y guardar", async ({ page }) => {
+    await page.goto(`/admin/torneos/${tournamentId}`);
+    await page
+      .getByRole("region", { name: "Estructura de categorías" })
+      .getByRole("link", { name: "Editar" })
+      .click();
+    await expect(page).toHaveURL(/\/estructura$/);
+    const save = page.getByRole("button", { name: "Guardar estructura" });
+    await expect(save).toBeDisabled();
+
+    // What can't be read is said before asking the API.
+    const firstName = page.getByLabel("Nombre").first();
+    const male = page.getByLabel("Pesos masculino (kg)").first();
+    const original = await male.inputValue();
+    await male.fill(`${original}, 99.05`);
+    await page.getByRole("button", { name: "Ver vista previa" }).click();
+    await expect(page.getByText(/«99\.05» no es un peso/)).toBeVisible();
+    await male.fill(original);
+
+    // A new name keeps the same categories: the preview says how many, then it saves.
+    const name = await firstName.inputValue();
+    await firstName.fill(`${name} E2E`);
+    await page.getByRole("button", { name: "Ver vista previa" }).click();
+    await expect(
+      page.getByText(/^Estructura válida: quedarían \d+ categorías/),
+    ).toBeVisible();
+    await save.click();
+    await page
+      .getByRole("dialog", { name: "¿Guardar la estructura?" })
+      .getByRole("button", { name: "Sí, guardar" })
+      .click();
+    await expect(page).toHaveURL(new RegExp(`/admin/torneos/${tournamentId}$`));
+  });
+
+  test("fijar la fecha límite y abrir las inscripciones", async ({ page }) => {
+    await page.goto(`/admin/torneos/${tournamentId}`);
+    // Without a deadline the registration can't be opened.
+    await expect(
+      page.getByRole("button", { name: "Abrir inscripciones" }),
+    ).toBeDisabled();
+
+    await page.getByRole("button", { name: "Fijar" }).click();
+    const form = page.getByRole("dialog", { name: "Fijar la fecha límite" });
+    await form.getByLabel("Día").fill("2027-02-25");
+    await form.getByLabel("Hora (Bolivia)").fill("19:30");
+    await form.getByRole("button", { name: "Guardar" }).click();
+    const confirm = page.getByRole("dialog", {
+      name: "¿Fijar la fecha límite?",
+    });
+    await expect(confirm).toContainText("25 de febrero de 2027, a las 19:30");
+    await confirm.getByRole("button", { name: "Sí, guardar" }).click();
+    await expect(form).toBeHidden();
+    await expect(page.getByText(/25 de febrero de 2027/)).toBeVisible();
+
+    await page.getByRole("button", { name: "Abrir inscripciones" }).click();
+    await page.getByRole("button", { name: "Sí, abrir" }).click();
+    await expect(
+      page.getByRole("button", { name: "Pasar a Pesaje" }),
+    ).toBeVisible();
+  });
+
+  test("inscribir a las dos en su categoría", async ({ page, request }) => {
+    // The category they fit in, from the API: the admin's list has the ~200 of the structure.
+    const api = await adminApi(request);
+    const everyone = await api("get", "/athletes");
+    const first = everyone.find(
+      (candidate: { name: string }) => candidate.name === athletes[0],
+    );
+    const [category] = await api(
+      "get",
+      `/athletes/${first.id}/eligible-categories?tournament_id=${tournamentId}`,
+    );
+    categoryId = category.id;
+
     await page.goto(`/admin/categorias/${categoryId}`);
     for (const name of athletes) {
       await page.getByRole("button", { name: "Inscribir atleta" }).click();
       const dialog = page.getByRole("dialog", { name: "Inscribir atleta" });
+      // Only who fits the category, as the API decides (`eligible-athletes`).
+      await expect(dialog).toContainText(
+        "Solo aparecen los atletas que pueden entrar en esta categoría.",
+      );
       await dialog.getByLabel("Buscar por nombre o CI").fill(name);
       await dialog
         .getByRole("listitem")
@@ -129,7 +222,7 @@ test.describe("ciclo de un torneo en el admin", () => {
       const confirm = page.getByRole("dialog", {
         name: `¿Inscribir a ${name}?`,
       });
-      await expect(confirm).toContainText("Cadete · Hasta 50kg");
+      await expect(confirm).toContainText("Cadete · 41.1–44 kg");
       await confirm.getByRole("button", { name: "Sí, inscribir" }).click();
       await dialog.getByRole("button", { name: "Cerrar" }).click();
       // In the list of registrants: the row with its «Retirar» button.
@@ -142,10 +235,52 @@ test.describe("ciclo de un torneo en el admin", () => {
     }
   });
 
-  test("iniciar el torneo y sortear la llave", async ({ page }) => {
+  test("pasar a Pesaje y pesarlas", async ({ page }) => {
+    await page.goto(`/admin/torneos/${tournamentId}`);
+    await page.getByRole("button", { name: "Pasar a Pesaje" }).click();
+    await page.getByRole("button", { name: "Sí, pasar a Pesaje" }).click();
+    await page.getByRole("link", { name: "Ir al pesaje" }).click();
+    await expect(page.getByText("0 de 2 con resultado")).toBeVisible();
+
+    // The first one is over the limit: the dialog asks what to do, then takes a second weight.
+    await page.getByRole("button", { name: `Pesar: ${athletes[0]}` }).click();
+    const first = page.getByRole("dialog", { name: `Pesar a ${athletes[0]}` });
+    await first.getByLabel("Peso (kg)").fill("44,6");
+    await expect(first.getByText("No entra en 41.1–44 kg.")).toBeVisible();
+    await first.getByRole("button", { name: "Guardar peso" }).click();
+    const decide = page.getByRole("dialog", {
+      name: `${athletes[0]} no entró`,
+    });
+    await expect(decide).toContainText("44.6 kg");
+    await decide
+      .getByRole("button", { name: "Habilitar segundo pesaje" })
+      .click();
+    const second = page.getByRole("dialog", {
+      name: `Segundo pesaje de ${athletes[0]}`,
+    });
+    await second.getByLabel("Peso (kg)").fill("43.9");
+    await expect(second.getByText("Entra en 41.1–44 kg.")).toBeVisible();
+    await second.getByRole("button", { name: "Guardar peso" }).click();
+    await expect(second).toBeHidden();
+
+    // The second one fits at once.
+    await page.getByRole("button", { name: `Pesar: ${athletes[1]}` }).click();
+    const other = page.getByRole("dialog", { name: `Pesar a ${athletes[1]}` });
+    await other.getByLabel("Peso (kg)").fill("43.5");
+    await other.getByRole("button", { name: "Guardar peso" }).click();
+    await expect(other).toBeHidden();
+
+    await expect(page.getByText("2 de 2 con resultado")).toBeVisible();
+    await page.getByRole("button", { name: /^Habilitados/ }).click();
+    for (const name of athletes) {
+      await expect(page.getByText(name)).toBeVisible();
+    }
+  });
+
+  test("iniciar el torneo: la llave sale sorteada", async ({ page }) => {
     await page.goto(`/admin/torneos/${tournamentId}`);
     await page
-      .getByRole("button", { name: "Cerrar inscripciones e iniciar torneo" })
+      .getByRole("button", { name: "Cerrar el pesaje e iniciar torneo" })
       .click();
     await page.getByRole("button", { name: "Sí, cerrar e iniciar" }).click();
     await expect(
@@ -153,9 +288,42 @@ test.describe("ciclo de un torneo en el admin", () => {
     ).toBeVisible();
 
     await page.goto(`/admin/categorias/${categoryId}`);
-    await page.getByRole("button", { name: "Generar llave" }).click();
-    await page.getByRole("button", { name: "Sí, generar" }).click();
     await expect(page.getByRole("button", { name: /^Anotar: / })).toBeVisible();
+  });
+
+  test("no se presenta y deshacer", async ({ page }) => {
+    await page.goto(`/admin/categorias/${categoryId}`);
+    await page.getByRole("button", { name: /^Anotar: / }).click();
+    const score = page.getByRole("dialog", { name: /^Anotar / });
+    const absent = score.getByRole("button", { name: / no se presenta$/ });
+    await expect(absent).toHaveCount(2);
+    await absent.first().click();
+    await page
+      .getByRole("dialog", { name: / no se presenta\?$/ })
+      .getByRole("button", { name: "Sí, no se presenta" })
+      .click();
+
+    // The other one wins without fighting; the absent one keeps silver in the final.
+    await expect(page.getByText("Campeón")).toBeVisible();
+    await expect(page.getByText("AUSENTE")).toBeVisible();
+
+    await page.getByRole("button", { name: /^Ver combate: / }).click();
+    const detail = page.getByRole("dialog", { name: /Combate 1$/ });
+    await expect(
+      detail.getByText("No se presentó", { exact: true }),
+    ).toBeVisible();
+    await detail
+      .getByRole("button", { name: "Deshacer «No se presenta»" })
+      .click();
+    await page
+      .getByRole("dialog", { name: "¿Deshacer «No se presenta»?" })
+      .getByRole("button", { name: "Sí, deshacer" })
+      .click();
+
+    // Pending again, ready to be scored.
+    await expect(detail).toBeHidden();
+    await expect(page.getByRole("button", { name: /^Anotar: / })).toBeVisible();
+    await expect(page.getByText("AUSENTE")).toHaveCount(0);
   });
 
   test("anotar la final y verla en vivo en el sitio público", async ({
@@ -193,5 +361,28 @@ test.describe("ciclo de un torneo en el admin", () => {
     // The visitor's page refreshes itself (every 5 s) and the admin's save cleared the cache.
     await expect(visitor.getByText("Campeón")).toBeVisible({ timeout: 20_000 });
     await expect(visitor.getByText("Combate en curso")).toHaveCount(0);
+  });
+
+  test("imprimir el acta de la categoría terminada", async ({ page }) => {
+    await page.goto(`/admin/categorias/${categoryId}`);
+    await page.getByRole("link", { name: "Imprimir acta" }).click();
+    await expect(page).toHaveURL(/\/acta$/);
+    await expect(page.getByText("Acta de resultados")).toBeVisible();
+    const sheet = page.getByRole("article");
+    await expect(sheet).toContainText(`Copa E2E ${suffix}`);
+    await expect(sheet).toContainText("9–4 · 9–4");
+    await expect(sheet).toContainText(/Ganó .+, 2 rounds a 0/);
+    await expect(sheet).toContainText("Oro");
+    await expect(page.getByRole("button", { name: "Imprimir" })).toBeVisible();
+  });
+
+  test("el ranking usa los puntos del torneo", async ({ page }) => {
+    await page.goto(`/torneos/${tournamentId}/ranking`);
+    await expect(page.getByText(/^Puntos: Oro 10 · Plata 3/)).toBeVisible();
+    // The champion's club got the 10 of a gold; the other one, the 3 of a silver.
+    const clubs = page.getByRole("listitem").filter({ hasText: "puntos" });
+    await expect(clubs).toHaveCount(2);
+    await expect(clubs.first()).toContainText("10");
+    await expect(clubs.last()).toContainText("3");
   });
 });

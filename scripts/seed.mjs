@@ -1,8 +1,8 @@
-// Loads demo data into a LOCAL backend so every bracket state can be seen in the frontend:
-// finished, in progress and pending matches, byes, a two-athlete final and categories without
-// a bracket. Usage: `npm run seed` (backend running with `docker compose up` in ../Backend).
-// Follows the tournament lifecycle of API 0.5+: categories and registrations while in draft,
-// then `start`, then brackets and results, then `finish` when every match has been played.
+// Loads demo data into a LOCAL backend so every state can be seen in the frontend: a tournament
+// in each status of the lifecycle and, in the one being played, finished, in progress and pending
+// matches, byes, a walkover, a two-athlete final, a champion without a fight and a Festival list.
+// Usage: `npm run seed` (backend running with `docker compose up` in ../Backend). Follows the
+// lifecycle of API 0.9.0+ (see `main`).
 
 const API_URL = process.env.SEED_API_URL ?? "http://localhost:8000";
 const USERNAME = process.env.SEED_USERNAME ?? "admin";
@@ -119,36 +119,69 @@ function nextName(gender) {
   return `${first} ${last} ${second}`;
 }
 
-async function createCategory(tournamentId, clubs, spec) {
-  const category = await post("/api/v1/categories", {
-    tournament_id: tournamentId,
-    ...spec.category,
-  });
-  const weight =
-    spec.category.max_weight ?? (spec.category.min_weight ?? 60) + 10;
-  for (let i = 0; i < spec.athletes; i++) {
+/** `date` minus `days`, as a date (YYYY-MM-DD). */
+function daysBefore(date, days) {
+  const day = new Date(`${date}T12:00:00Z`);
+  day.setUTCDate(day.getUTCDate() - days);
+  return day.toISOString().slice(0, 10);
+}
+
+/** Today plus `days`, as a date. Every tournament is in the future: its deadline has to be. */
+function daysFromToday(days) {
+  const day = new Date();
+  day.setUTCDate(day.getUTCDate() + days);
+  return day.toISOString().slice(0, 10);
+}
+
+/**
+ * Creates the athletes of a group and registers each one in the category of the tournament it
+ * fits (since API 0.8.0 the categories come from the tournament's structure). Returns the
+ * category and the registrations, to weigh them in later.
+ */
+async function registerGroup(tournament, clubs, group) {
+  const year = Number(tournament.date.slice(0, 4));
+  const registrations = [];
+  let categoryId;
+  for (let i = 0; i < group.athletes; i++) {
     const athlete = await post("/api/v1/athletes", {
-      name: nextName(spec.category.gender),
-      birth_date: `${2026 - spec.category.min_age}-0${(i % 9) + 1}-15`,
-      gender: spec.category.gender,
-      // Since API 0.7.0 athletes have a fixed grade (`kup_10` … `kup_1`, `dan`), not free text.
-      grade: spec.category.belt_group === "black" ? "dan" : "kup_6",
-      weight_kg: weight - 1 - (i % 4),
+      name: nextName(group.gender),
+      birth_date: `${year - group.age}-0${(i % 9) + 1}-15`,
+      gender: group.gender,
+      grade: group.grade,
+      // One decimal at most (API 0.8.0), and inside the same weight division.
+      weight_kg: group.weight - (i % 4) * 0.5,
       club_id: clubs[i % clubs.length].id,
     });
-    await post("/api/v1/registrations", {
+    const [category] = await get(
+      `/api/v1/athletes/${athlete.id}/eligible-categories?tournament_id=${tournament.id}`,
+    );
+    if (category === undefined) {
+      throw new Error(`${athlete.name} no encaja en ninguna categoría.`);
+    }
+    categoryId = category.id;
+    const registration = await post("/api/v1/registrations", {
       athlete_id: athlete.id,
       category_id: category.id,
     });
+    registrations.push({ ...registration, weight: athlete.weight_kg });
   }
-  return category;
+  return { categoryId, registrations };
 }
 
-/** Brackets and results are only accepted once the tournament is in progress. */
-async function playCategory(categoryId, spec) {
-  if (spec.matchesToPlay === undefined) return;
-  await post(`/api/v1/categories/${categoryId}/bracket`);
-  await playMatches(categoryId, spec.matchesToPlay);
+/**
+ * The weigh-in (API 0.9.0): everyone at their declared weight, except `noShow` athletes of the
+ * group, who aren't weighed and so lose without fighting once the tournament starts. Festival
+ * isn't weighed.
+ */
+async function weighGroup(group, registrations) {
+  if (group.festival) return;
+  for (const [index, registration] of registrations.entries()) {
+    if (index < (group.noShow ?? 0)) continue;
+    const overweight = index < (group.noShow ?? 0) + (group.failedFirst ?? 0);
+    await post(`/api/v1/registrations/${registration.id}/weigh-in`, {
+      weight_kg: overweight ? registration.weight + 5 : registration.weight,
+    });
+  }
 }
 
 // Score patterns per round so results look varied: [red, blue] points.
@@ -197,98 +230,75 @@ async function playMatches(categoryId, count) {
   }
 }
 
-const cadete = {
-  gender: "male",
-  age_label: "Cadete",
-  min_age: 12,
-  max_age: 14,
-  belt_group: "color",
-};
-const juvenil = {
-  gender: "female",
-  age_label: "Juvenil",
-  min_age: 15,
-  max_age: 17,
-  belt_group: "color",
-};
+// Each group is a set of athletes alike enough to land in the same category: gender, age at the
+// tournament, grade and weight. `matchesToPlay` only once the tournament is in progress.
+const cadeteBoys = { gender: "male", age: 13, grade: "kup_6" };
+const juniorGirls = { gender: "female", age: 16, grade: "kup_3" };
 
 const TOURNAMENTS = [
   {
     tournament: {
       name: MARKER,
-      date: "2026-11-21",
+      date: daysFromToday(10),
       location: "Coliseo Cerrado, Cochabamba",
     },
     status: "in_progress",
-    categories: [
+    groups: [
+      // 8 athletes, one who didn't show up at the weigh-in: their first match is a walkover.
+      { ...cadeteBoys, weight: 44, athletes: 8, noShow: 1, matchesToPlay: 4 },
+      { ...juniorGirls, weight: 54, athletes: 5, matchesToPlay: 1 },
       {
-        category: { ...cadete, weight_label: "Hasta 45kg", max_weight: 45 },
-        athletes: 8,
-        matchesToPlay: 5,
-      },
-      {
-        category: { ...juvenil, weight_label: "Hasta 55kg", max_weight: 55 },
-        athletes: 5,
-        matchesToPlay: 1,
-      },
-      {
-        category: {
-          gender: "male",
-          age_label: "Adultos",
-          min_age: 18,
-          belt_group: "black",
-          weight_label: "Libre",
-        },
+        gender: "male",
+        age: 25,
+        grade: "dan",
+        weight: 70,
         athletes: 2,
         matchesToPlay: Infinity,
       },
       {
-        category: {
-          gender: "female",
-          age_label: "Infantil",
-          min_age: 9,
-          max_age: 11,
-          belt_group: "color",
-          weight_label: "Hasta 35kg",
-          max_weight: 35,
-        },
+        gender: "female",
+        age: 10,
+        grade: "kup_8",
+        weight: 31,
         athletes: 3,
         matchesToPlay: 0,
       },
+      { ...cadeteBoys, weight: 60, athletes: 16, matchesToPlay: 10 },
+      // Alone in their categories: champions without a fight, the candidates for an exhibition.
+      { ...juniorGirls, weight: 70, athletes: 1 },
+      { ...cadeteBoys, weight: 70, athletes: 1 },
+      // Festival (up to 9 years): no weigh-in and no bracket, just the list.
       {
-        category: { ...cadete, weight_label: "Más de 45kg", min_weight: 45 },
-        athletes: 16,
-        matchesToPlay: 10,
-      },
-      {
-        category: { ...juvenil, weight_label: "Más de 55kg", min_weight: 55 },
-        athletes: 1,
-      },
-      {
-        category: {
-          gender: "female",
-          age_label: "Adultos",
-          min_age: 18,
-          belt_group: "black",
-          weight_label: "Libre",
-        },
-        athletes: 0,
+        gender: "female",
+        age: 7,
+        grade: "kup_10",
+        weight: 25,
+        athletes: 3,
+        festival: true,
       },
     ],
   },
   {
     tournament: {
-      name: "Copa Invierno 2025",
-      date: "2025-07-12",
+      name: "Copa Invierno 2026",
+      date: daysFromToday(12),
       location: "Polideportivo, Quillacollo",
     },
     status: "finished",
-    categories: [
-      {
-        category: { ...cadete, weight_label: "Hasta 45kg", max_weight: 45 },
-        athletes: 4,
-        matchesToPlay: Infinity,
-      },
+    groups: [
+      { ...cadeteBoys, weight: 44, athletes: 4, matchesToPlay: Infinity },
+    ],
+  },
+  {
+    tournament: {
+      name: "Copa en Pesaje 2026",
+      date: daysFromToday(14),
+      location: "Coliseo de Sacaba",
+    },
+    status: "weigh_in",
+    groups: [
+      // One not weighed yet and one over the limit at the first weigh-in; the rest cleared.
+      { ...cadeteBoys, weight: 44, athletes: 4, noShow: 1, failedFirst: 1 },
     ],
   },
   {
@@ -297,13 +307,18 @@ const TOURNAMENTS = [
       date: "2027-03-20",
       location: "Sacaba, Cochabamba",
     },
+    status: "registration_open",
+    groups: [{ ...cadeteBoys, weight: 44, athletes: 3 }],
+  },
+  {
+    // Only with a session: the public never sees a tournament in preparation.
+    tournament: {
+      name: "Torneo en Preparación 2027",
+      date: "2027-05-15",
+      location: "Tiquipaya, Cochabamba",
+    },
     status: "draft",
-    categories: [
-      {
-        category: { ...cadete, weight_label: "Hasta 45kg", max_weight: 45 },
-        athletes: 3,
-      },
-    ],
+    groups: [],
   },
 ];
 
@@ -330,22 +345,46 @@ async function main() {
   }
 
   for (const spec of TOURNAMENTS) {
+    // The lifecycle of API 0.9.0: draft → registration_open → weigh_in → in_progress → finished.
     const tournament = await post("/api/v1/tournaments", spec.tournament);
-    const categories = [];
-    for (const categorySpec of spec.categories) {
-      categories.push(await createCategory(tournament.id, clubs, categorySpec));
-    }
+    const id = tournament.id;
     if (spec.status !== "draft") {
-      await post(`/api/v1/tournaments/${tournament.id}/start`);
-      for (const [index, categorySpec] of spec.categories.entries()) {
-        await playCategory(categories[index].id, categorySpec);
+      // The deadline has a time zone and falls before the tournament's day.
+      await request("PATCH", `/api/v1/tournaments/${id}`, {
+        registration_deadline: `${daysBefore(tournament.date, 2)}T23:59:00-04:00`,
+      });
+      await post(`/api/v1/tournaments/${id}/open-registration`);
+    }
+    const registered = [];
+    for (const group of spec.groups) {
+      registered.push(await registerGroup(tournament, clubs, group));
+    }
+    if (spec.status === "registration_open" || spec.status === "draft") {
+      console.log(`✓ ${tournament.name} → /torneos/${id}`);
+      continue;
+    }
+
+    await post(`/api/v1/tournaments/${id}/close-registration`);
+    for (const [index, group] of spec.groups.entries()) {
+      await weighGroup(group, registered[index].registrations);
+    }
+    if (spec.status === "weigh_in") {
+      console.log(`✓ ${tournament.name} → /torneos/${id}`);
+      continue;
+    }
+
+    // `start` draws every bracket (API 0.9.0); then some of their matches are played.
+    await post(`/api/v1/tournaments/${id}/start`);
+    for (const [index, group] of spec.groups.entries()) {
+      if (group.matchesToPlay !== undefined) {
+        await playMatches(registered[index].categoryId, group.matchesToPlay);
       }
     }
     if (spec.status === "finished") {
-      await post(`/api/v1/tournaments/${tournament.id}/finish`);
+      await post(`/api/v1/tournaments/${id}/finish`);
     }
     console.log(
-      `✓ ${tournament.name} (${spec.categories.length} categorías) → /torneos/${tournament.id}`,
+      `✓ ${tournament.name} (${spec.groups.length} categorías con inscritos) → /torneos/${id}`,
     );
   }
 }

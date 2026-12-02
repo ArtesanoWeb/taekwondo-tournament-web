@@ -172,7 +172,7 @@ function BottomNavBar() {
   return (
     <nav
       aria-label="Administración"
-      className="bg-background fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200 pb-[env(safe-area-inset-bottom)] sm:hidden dark:border-zinc-800"
+      className="bg-background fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200 pb-[env(safe-area-inset-bottom)] sm:hidden dark:border-zinc-800 print:hidden"
     >
       <ul className="grid grid-cols-5">
         <Suspense fallback={<Tabs pathname="" />}>

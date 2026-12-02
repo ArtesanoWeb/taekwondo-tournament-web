@@ -96,7 +96,12 @@ function RegisterDialog({
       className="m-auto h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md rounded-lg bg-white text-zinc-950 shadow-xl backdrop:bg-black/50 sm:h-[min(40rem,calc(100dvh-2rem))] dark:bg-zinc-900 dark:text-zinc-50"
     >
       <div className="flex h-full flex-col gap-3 p-5">
-        <h2 className="text-lg font-semibold">Inscribir atleta</h2>
+        <div className="flex flex-col gap-1">
+          <h2 className="text-lg font-semibold">Inscribir atleta</h2>
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            Solo aparecen los atletas que pueden entrar en esta categoría.
+          </p>
+        </div>
         <input
           type="search"
           value={query}
@@ -129,7 +134,7 @@ function RegisterDialog({
           {shown.length === 0 ? (
             <p className="p-6 text-center text-sm text-zinc-600 dark:text-zinc-400">
               {options.length === 0
-                ? "No hay más atletas para inscribir."
+                ? "No hay más atletas que encajen en esta categoría."
                 : "No se encontraron atletas."}
             </p>
           ) : (
@@ -146,18 +151,29 @@ function RegisterDialog({
                     <span className="text-sm text-zinc-600 dark:text-zinc-400">
                       {option.club} · {option.weightKg} kg
                     </span>
+                    {option.registeredIn && (
+                      <span className="text-xs font-medium text-amber-800 dark:text-amber-300">
+                        Ya inscrito en {option.registeredIn}
+                      </span>
+                    )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setChosen(option);
-                      confirmRef.current?.showModal();
-                    }}
-                    disabled={isPending}
-                    className={`${primaryButtonClass} shrink-0`}
-                  >
-                    Inscribir
-                  </button>
+                  {option.registeredIn ? (
+                    <span className="shrink-0 text-sm text-zinc-500">
+                      No disponible
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setChosen(option);
+                        confirmRef.current?.showModal();
+                      }}
+                      disabled={isPending}
+                      className={`${primaryButtonClass} shrink-0`}
+                    >
+                      Inscribir
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>

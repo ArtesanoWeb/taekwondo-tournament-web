@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 
-import type { Match } from "@/lib/api/types";
+import { Belt } from "@/components/belt";
+import type { Grade, Match } from "@/lib/api/types";
 import { roundRows, roundsWon } from "@/lib/bracket";
-import { matchStatusLabels } from "@/lib/labels";
+import { gradeLabels, matchStatusLabels } from "@/lib/labels";
 
 type Side = "red" | "blue";
 
@@ -17,16 +18,22 @@ export function MatchDetailDialog({
   match,
   roundName,
   clubs,
+  grades = {},
   live,
   onClose,
+  actions,
 }: {
   match: Match;
   /** «Semifinal», «Final»… */
   roundName: string;
   clubs: Record<number, string>;
+  /** Each athlete's grade by athlete id, on a third line with its belt. Only the admin has it. */
+  grades?: Record<number, Grade>;
   /** Ready to be fought: shown as the match being played. */
   live: boolean;
   onClose: () => void;
+  /** Buttons for the admin, at the bottom. */
+  actions?: ReactNode;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -47,9 +54,16 @@ export function MatchDetailDialog({
       id,
       name: color === "red" ? match.athlete_red_name : match.athlete_blue_name,
       club: id !== null ? clubs[id] : undefined,
+      grade: id !== null ? grades[id] : undefined,
       isWinner: match.winner_id !== null && match.winner_id === id,
+      disqualified:
+        color === "red"
+          ? match.athlete_red_disqualified
+          : match.athlete_blue_disqualified,
+      absent: id !== null && match.forfeited_athlete_id === id,
     };
   });
+  const absent = sides.find((side) => side.absent);
   const winner = sides.find((side) => side.isWinner);
   const status = live ? "Combate en curso" : matchStatusLabels[match.status];
 
@@ -125,12 +139,28 @@ export function MatchDetailDialog({
                   </span>
                 ) : (
                   <span className="text-zinc-400 italic">
-                    {isBye ? "Sin rival" : "Por definir"}
+                    {match.status === "pending" ? "Por definir" : "Sin rival"}
                   </span>
                 )}
                 {side.club && (
                   <span className="truncate text-xs text-zinc-500">
                     {side.club}
+                  </span>
+                )}
+                {side.disqualified && (
+                  <span className="text-xs font-medium text-red-700 dark:text-red-300">
+                    No pasó el pesaje
+                  </span>
+                )}
+                {side.absent && (
+                  <span className="text-xs font-medium text-zinc-600 dark:text-zinc-300">
+                    No se presentó
+                  </span>
+                )}
+                {side.grade && (
+                  <span className="mt-0.5 flex items-center gap-1.5 text-xs text-zinc-500">
+                    <Belt grade={side.grade} className="h-3.5 w-9 shrink-0" />
+                    {gradeLabels[side.grade]}
                   </span>
                 )}
               </span>
@@ -155,6 +185,22 @@ export function MatchDetailDialog({
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
             {(winner ?? sides.find((side) => side.name))?.name ?? "El atleta"}{" "}
             pasa a la siguiente ronda sin combatir.
+          </p>
+        ) : match.status === "walkover" ? (
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            {winner?.name ?? "El atleta"} gana sin pelear y pasa a la siguiente
+            ronda: su rival{" "}
+            {absent
+              ? `${absent.name} no se presentó`
+              : sides.some((side) => side.disqualified)
+                ? "no pasó el pesaje"
+                : "no llegó a este combate"}
+            .
+          </p>
+        ) : match.status === "no_contest" ? (
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            Sin combate: ninguno de los dos puede pelear, y nadie pasa a la
+            siguiente ronda.
           </p>
         ) : rows.length === 0 ? (
           <p className="rounded-md border border-dashed border-zinc-300 p-4 text-center text-sm text-zinc-600 dark:border-zinc-700 dark:text-zinc-400">
@@ -211,6 +257,8 @@ export function MatchDetailDialog({
             rounds a {Math.min(won.red, won.blue)}.
           </p>
         )}
+
+        {actions}
       </div>
     </dialog>
   );

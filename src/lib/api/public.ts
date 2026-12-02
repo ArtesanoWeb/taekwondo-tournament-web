@@ -3,8 +3,15 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 
 import { api, attempt } from "./client";
-import type { Bracket, Category, Registrant, Tournament } from "./types";
-import { PUBLIC_TAG, categoryTag } from "./tags";
+import type {
+  Bracket,
+  Category,
+  CategoryPodium,
+  ClubRankingRow,
+  Registrant,
+  Tournament,
+} from "./types";
+import { PUBLIC_TAG, RESULTS_TAG, categoryTag } from "./tags";
 
 /**
  * The public site's reads, cached for a few seconds and shared by every visitor the same server
@@ -58,14 +65,25 @@ export async function getTournament(id: number): Promise<Loaded<Tournament>> {
   );
 }
 
+/**
+ * A tournament's categories. Every tournament comes with the ~200 of its structure, most of them
+ * empty: `withRegistrants` asks only for those with someone registered, which the API answers
+ * from the weigh-in on (403 before, see `registrantsArePublic`).
+ */
 export async function getCategories(
   tournamentId: number,
+  withRegistrants = false,
 ): Promise<Loaded<Category[]>> {
   "use cache";
   cacheTag(PUBLIC_TAG);
   return load(
     api.GET("/api/v1/categories", {
-      params: { query: { tournament_id: tournamentId } },
+      params: {
+        query: {
+          tournament_id: tournamentId,
+          ...(withRegistrants && { has_registrants: true }),
+        },
+      },
     }),
   );
 }
@@ -98,6 +116,60 @@ export async function getRegistrants(
   return load(
     api.GET("/api/v1/categories/{category_id}/registrants", {
       params: { path: { category_id: categoryId } },
+    }),
+  );
+}
+
+/**
+ * A tournament's podiums, one per category that isn't Festival (also the empty ones, all `null`).
+ * From `in_progress` on; before that the API answers 409 (404 in draft).
+ */
+export async function getPodiums(
+  tournamentId: number,
+): Promise<Loaded<CategoryPodium[]>> {
+  "use cache";
+  cacheTag(PUBLIC_TAG, RESULTS_TAG);
+  return load(
+    api.GET("/api/v1/tournaments/{tournament_id}/podiums", {
+      params: { path: { tournament_id: tournamentId } },
+    }),
+  );
+}
+
+/** A tournament's club ranking, computed by the API with the tournament's points. Same states as the podiums. */
+export async function getRanking(
+  tournamentId: number,
+): Promise<Loaded<ClubRankingRow[]>> {
+  "use cache";
+  cacheTag(PUBLIC_TAG, RESULTS_TAG);
+  return load(
+    api.GET("/api/v1/tournaments/{tournament_id}/ranking", {
+      params: { path: { tournament_id: tournamentId } },
+    }),
+  );
+}
+
+/** A tournament's exhibition brackets, between champions without a fight. Empty before it starts. */
+export async function getExhibitionBrackets(
+  tournamentId: number,
+): Promise<Loaded<Bracket[]>> {
+  "use cache";
+  cacheTag(PUBLIC_TAG);
+  return load(
+    api.GET("/api/v1/tournaments/{tournament_id}/exhibition-brackets", {
+      params: { path: { tournament_id: tournamentId } },
+    }),
+  );
+}
+
+export async function getExhibitionBracket(
+  bracketId: number,
+): Promise<Loaded<Bracket>> {
+  "use cache";
+  cacheTag(PUBLIC_TAG);
+  return load(
+    api.GET("/api/v1/exhibition-brackets/{bracket_id}", {
+      params: { path: { bracket_id: bracketId } },
     }),
   );
 }

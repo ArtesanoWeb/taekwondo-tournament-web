@@ -1,10 +1,15 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
-import type { Bracket, Match } from "@/lib/api/types";
+import type {
+  Bracket,
+  CategoryPodium,
+  Grade,
+  Match,
+  PodiumAthlete,
+} from "@/lib/api/types";
 import {
-  podium,
   currentRoundIndex,
   groupRounds,
   hasMatchDetail,
@@ -29,14 +34,23 @@ export function BracketView({
   bracket,
   selectableIds,
   onSelectMatch,
+  detailActions,
+  podium,
   clubs = {},
+  grades,
 }: {
   bracket: Bracket;
+  /** The category's medals as the API decides them; shown once there's a champion. */
+  podium?: CategoryPodium | null;
   /** Each athlete's club by athlete id, shown under the names. The bracket only has names. */
   clubs?: Record<number, string>;
+  /** Each athlete's grade by athlete id, for the match detail. Only the admin has it. */
+  grades?: Record<number, Grade>;
   /** Matches that can be tapped, for the admin. Without them the bracket is read-only. */
   selectableIds?: Set<number>;
   onSelectMatch?: (matchId: number) => void;
+  /** What the admin can do from a match's detail (undo a forfeit); `close` closes the detail. */
+  detailActions?: (match: Match, close: () => void) => ReactNode;
 }) {
   const rounds = groupRounds(bracket.matches);
   // By id, read from the bracket on each render: a refreshed bracket updates the open detail.
@@ -48,7 +62,6 @@ export function BracketView({
     : new Set(matchesToScore(bracket.matches).map((match) => match.id));
   const initialRound = currentRoundIndex(rounds);
   const scrollerRef = useRef<HTMLOListElement>(null);
-  const places = podium(bracket.matches);
 
   const memoryKey = `llave:${bracket.id}`;
 
@@ -68,7 +81,13 @@ export function BracketView({
 
   return (
     <div className="flex flex-col gap-4">
-      {places && <PodiumCard {...places} clubs={clubs} />}
+      {podium?.gold && (
+        <PodiumCard
+          gold={podium.gold}
+          silver={podium.silver}
+          bronze={podium.bronze}
+        />
+      )}
       {/* The line spans the screen on phones, like the title bar's; on larger screens it lines
           up with the content while the map itself still pans past the edges. */}
       <div className="border-t border-zinc-200 pt-4 max-sm:-mx-4 dark:border-zinc-800">
@@ -126,8 +145,10 @@ export function BracketView({
               ?.name ?? ""
           }
           clubs={clubs}
+          grades={grades}
           live={liveIds.has(detail.id)}
           onClose={() => setDetailId(null)}
+          actions={detailActions?.(detail, () => setDetailId(null))}
         />
       )}
     </div>
@@ -166,8 +187,9 @@ function MatchCard({
 }) {
   const won = roundsWon(match);
   const hasScores = match.round_scores.length > 0;
-  const isBye = match.status === "bye";
-  const emptySideLabel = isBye ? "Sin rival" : "Por definir";
+  // Won without a fight: the empty side is someone who never came (their match had no winner).
+  const decided = match.status !== "pending";
+  const emptySideLabel = decided ? "Sin rival" : "Por definir";
 
   const side = (color: "red" | "blue") => {
     const athleteId =
@@ -180,10 +202,18 @@ function MatchCard({
       club: athleteId !== null ? (clubs[athleteId] ?? null) : null,
       emptyLabel: emptySideLabel,
       isWinner: match.winner_id !== null && match.winner_id === athleteId,
+      // A walkover has a loser too; a match without contest, two (nobody advances).
       isLoser:
-        match.status === "finished" &&
+        (match.status === "finished" ||
+          match.status === "walkover" ||
+          match.status === "no_contest") &&
         athleteId !== null &&
         match.winner_id !== athleteId,
+      disqualified:
+        color === "red"
+          ? match.athlete_red_disqualified
+          : match.athlete_blue_disqualified,
+      absent: athleteId !== null && match.forfeited_athlete_id === athleteId,
       roundsWon: hasScores ? won[color] : null,
     };
   };
@@ -252,6 +282,10 @@ type SideProps = {
   emptyLabel: string;
   isWinner: boolean;
   isLoser: boolean;
+  /** Didn't pass the weigh-in (disqualified or didn't come): loses without fighting. */
+  disqualified: boolean;
+  /** Passed the weigh-in but didn't show up to this match: loses without fighting. */
+  absent: boolean;
   roundsWon: number | null;
 };
 
@@ -262,6 +296,8 @@ function Side({
   emptyLabel,
   isWinner,
   isLoser,
+  disqualified,
+  absent,
   roundsWon,
 }: SideProps) {
   const tone = isWinner ? "font-semibold" : isLoser ? "text-zinc-500" : "";
@@ -275,8 +311,26 @@ function Side({
       <span className="sr-only">{color === "red" ? "Rojo:" : "Azul:"}</span>
       {name ? (
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate" title={name}>
-            {name}
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate" title={name}>
+              {name}
+            </span>
+            {disqualified && (
+              <span
+                title="No pasó el pesaje: pierde sin pelear"
+                className="shrink-0 rounded bg-red-100 px-1 text-[0.65rem] font-semibold text-red-800 dark:bg-red-950 dark:text-red-300"
+              >
+                DESC.
+              </span>
+            )}
+            {absent && (
+              <span
+                title="No se presentó: pierde sin pelear"
+                className="shrink-0 rounded bg-zinc-200 px-1 text-[0.65rem] font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+              >
+                AUSENTE
+              </span>
+            )}
           </span>
           {club && (
             <span
@@ -299,22 +353,18 @@ function Side({
   );
 }
 
-type Place = { id: number; name: string } | null;
-
 /**
- * Once the final is over: the champion highlighted, then second and third place (see `podium`).
- * A place nobody earned (no semifinal, or a bye) is left out.
+ * Once the final is over: the champion highlighted, then second and third place, as the API
+ * decides them. A place nobody earned (no semifinal, a bye, a disqualification) is left out.
  */
 function PodiumCard({
   gold,
   silver,
   bronze,
-  clubs,
 }: {
-  gold: NonNullable<Place>;
-  silver: Place;
-  bronze: Place;
-  clubs: Record<number, string>;
+  gold: PodiumAthlete;
+  silver: PodiumAthlete | null;
+  bronze: PodiumAthlete | null;
 }) {
   return (
     <section
@@ -329,8 +379,7 @@ function PodiumCard({
           label="Campeón"
           labelClass="text-amber-800 dark:text-amber-300"
           nameClass="text-lg"
-          place={gold}
-          club={clubs[gold.id] ?? null}
+          athlete={gold}
         />
       </div>
       {(silver || bronze) && (
@@ -343,8 +392,7 @@ function PodiumCard({
               <PlaceText
                 label="Segundo lugar"
                 labelClass="text-zinc-500"
-                place={silver}
-                club={clubs[silver.id] ?? null}
+                athlete={silver}
               />
             </li>
           )}
@@ -356,8 +404,7 @@ function PodiumCard({
               <PlaceText
                 label="Tercer lugar"
                 labelClass="text-orange-700 dark:text-orange-300"
-                place={bronze}
-                club={clubs[bronze.id] ?? null}
+                athlete={bronze}
               />
             </li>
           )}
@@ -371,14 +418,12 @@ function PlaceText({
   label,
   labelClass,
   nameClass = "",
-  place,
-  club,
+  athlete,
 }: {
   label: string;
   labelClass: string;
   nameClass?: string;
-  place: NonNullable<Place>;
-  club: string | null;
+  athlete: PodiumAthlete;
 }) {
   return (
     <div className="flex min-w-0 flex-col">
@@ -388,13 +433,11 @@ function PlaceText({
         {label}
       </span>
       <span className={`truncate font-semibold ${nameClass}`}>
-        {place.name}
+        {athlete.name}
       </span>
-      {club && (
-        <span className="truncate text-sm text-zinc-600 dark:text-zinc-400">
-          {club}
-        </span>
-      )}
+      <span className="truncate text-sm text-zinc-600 dark:text-zinc-400">
+        {athlete.club_name}
+      </span>
     </div>
   );
 }

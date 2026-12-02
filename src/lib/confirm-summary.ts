@@ -4,10 +4,8 @@
 import type { AthleteFormValues } from "@/lib/athlete-form";
 import type { Grade } from "@/lib/api/types";
 import type { AthleteOption } from "@/lib/registrations";
-import type { CategoryFormValues } from "@/lib/category-form";
-import { formatAgeRange } from "@/lib/categories";
 import { formatDate } from "@/lib/format";
-import { beltGroupLabels, genderLabels, gradeLabels } from "@/lib/labels";
+import { genderLabels, gradeLabels } from "@/lib/labels";
 import type { TournamentFormValues } from "@/lib/tournament-form";
 
 export type SummaryRow = {
@@ -105,30 +103,6 @@ export function athleteSummary(
 ): SummaryRow[] {
   const rows = athleteRows(values, clubs);
   return previous ? withChanges(rows, athleteRows(previous, clubs)) : rows;
-}
-
-export function categorySummary(values: CategoryFormValues): SummaryRow[] {
-  const minAge = Number(values.minAge.trim());
-  const maxAge = values.maxAge.trim() === "" ? null : Number(values.maxAge);
-  const ages =
-    values.minAge.trim() === "" ? "" : ` · ${formatAgeRange(minAge, maxAge)}`;
-  const minWeight = values.minWeight.trim();
-  const maxWeight = values.maxWeight.trim();
-  const weights =
-    minWeight && maxWeight
-      ? ` · ${minWeight} a ${maxWeight} kg`
-      : maxWeight
-        ? ` · hasta ${maxWeight} kg`
-        : minWeight
-          ? ` · más de ${minWeight} kg`
-          : "";
-  return [
-    { label: "Género", value: lookup(genderLabels, values.gender) },
-    { label: "Edad", value: `${text(values.ageLabel)}${ages}` },
-    { label: "Cinturón", value: lookup(beltGroupLabels, values.beltGroup) },
-    { label: "Peso", value: `${text(values.weightLabel)}${weights}` },
-    { label: "Rounds para ganar", value: text(values.roundsToWin) },
-  ];
 }
 
 export function registrationSummary(

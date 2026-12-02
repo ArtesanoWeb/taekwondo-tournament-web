@@ -26,7 +26,7 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
     // while the bar is there (screens inside a tournament hide it). Pages with a floating button
     // add room for it (the tournament tabs do).
     <div className="flex flex-col gap-6 pt-6 pb-6 max-sm:has-[>nav]:pb-[calc(6rem+env(safe-area-inset-bottom))]">
-      <div className="hidden items-center justify-between gap-x-4 border-b border-zinc-200 pb-3 sm:flex dark:border-zinc-800">
+      <div className="hidden items-center justify-between gap-x-4 border-b border-zinc-200 pb-3 sm:flex dark:border-zinc-800 print:hidden">
         <nav aria-label="Administración">
           <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
             {navLinks.map((link) => (

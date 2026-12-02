@@ -6,7 +6,10 @@
 const adminScreensWithoutBottomNav = [
   /^\/admin\/torneos\/nuevo$/,
   /^\/admin\/torneos\/\d+$/,
+  /^\/admin\/torneos\/\d+\/pesaje$/,
+  /^\/admin\/torneos\/\d+\/estructura$/,
   /^\/admin\/categorias\/\d+$/,
+  /^\/admin\/exhibiciones\/\d+$/,
   /^\/admin\/rankings\/\d+$/,
 ];
 
@@ -15,7 +18,9 @@ const screensWithoutHeader = [
   // The public site's detail pages.
   /^\/torneos\/\d+$/,
   /^\/categorias\/\d+$/,
+  /^\/exhibiciones\/\d+$/,
   /^\/torneos\/\d+\/ranking$/,
+  /^\/reglamento$/,
 ];
 
 export const hidesHeaderOnPhone = (pathname: string) =>

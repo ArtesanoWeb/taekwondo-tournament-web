@@ -12,10 +12,21 @@ export type Registrant = Schemas["RegistrantRead"];
 export type Bracket = Schemas["BracketRead"];
 export type Match = Schemas["MatchRead"];
 export type RoundScore = Schemas["RoundScoreRead"];
+/** A category's medals as the API decides them, `null` while undecided. */
+export type CategoryPodium = Schemas["CategoryPodiumRead"];
+export type PodiumAthlete = Schemas["PodiumAthleteRead"];
+/** How a tournament's categories come out: grade groups × age divisions × weights (and Festival). */
+export type CategoryStructure = Schemas["CategoryStructureRead"];
+export type CategoryStructureUpdate = Schemas["CategoryStructureUpdate"];
+export type CategoryPreview = Schemas["CategoryPreview"];
+/** A champion without a fight who can be put in an exhibition bracket. */
+export type ExhibitionCandidate = Schemas["ExhibitionCandidateRead"];
+/** One club's line in a tournament's ranking. */
+export type ClubRankingRow = Schemas["ClubRankingRead"];
 
 export type TournamentStatus = Schemas["TournamentStatus"];
 export type MatchStatus = Schemas["MatchStatus"];
 export type Gender = Schemas["Gender"];
-export type BeltGroup = Schemas["BeltGroup"];
 export type Grade = Schemas["Grade"];
+export type WeighInStatus = Schemas["WeighInStatus"];
 export type Discipline = Schemas["Discipline"];

@@ -4,13 +4,11 @@ import type { Match } from "@/lib/api/types";
 
 import {
   bracketStats,
-  champion,
   currentRoundIndex,
   groupRounds,
   hasMatchDetail,
   matchesToScore,
   pendingMatchCount,
-  podium,
   roundRows,
   roundName,
   roundsWon,
@@ -30,6 +28,8 @@ const match = (
   athlete_red_name: null,
   athlete_blue_id: null,
   athlete_blue_name: null,
+  athlete_red_disqualified: false,
+  athlete_blue_disqualified: false,
   winner_id: null,
   winner_name: null,
   next_match_id: null,
@@ -174,110 +174,30 @@ describe("bracketStats", () => {
         }),
         match(3, 2, 1, { athlete_red_id: 1, athlete_blue_id: 3 }),
       ]),
-    ).toEqual({ matches: 2, athletes: 3 });
+    ).toEqual({ matches: 2, athletes: 3, pending: 2 });
   });
 
   it("is zero without matches", () => {
-    expect(bracketStats([])).toEqual({ matches: 0, athletes: 0 });
-  });
-});
-
-describe("champion", () => {
-  const semis = [
-    match(1, 1, 0, { status: "finished", winner_id: 10 }),
-    match(2, 1, 1, { status: "finished", winner_id: 20 }),
-  ];
-
-  it("is the winner of the final", () => {
-    const final = match(3, 2, 0, {
-      athlete_red_id: 10,
-      athlete_red_name: "Ana",
-      athlete_blue_id: 20,
-      athlete_blue_name: "Bea",
-      status: "finished",
-      winner_id: 20,
-      winner_name: "Bea",
-    });
-    expect(champion([final, ...semis])).toEqual({ id: 20, name: "Bea" });
+    expect(bracketStats([])).toEqual({ matches: 0, athletes: 0, pending: 0 });
   });
 
-  it("takes the name from the winning side when the API doesn't send it", () => {
-    const final = match(3, 2, 0, {
-      athlete_red_id: 10,
-      athlete_red_name: "Ana",
-      athlete_blue_id: 20,
-      athlete_blue_name: "Bea",
-      status: "finished",
-      winner_id: 10,
-    });
-    expect(champion([...semis, final])).toEqual({ id: 10, name: "Ana" });
-  });
-
-  it("is null while the final hasn't been fought", () => {
-    expect(champion([...semis, match(3, 2, 0)])).toBeNull();
-    expect(champion([])).toBeNull();
-  });
-});
-
-describe("podium", () => {
-  const people = {
-    ana: { id: 10, name: "Ana" },
-    bea: { id: 20, name: "Bea" },
-    caro: { id: 30, name: "Caro" },
-    dani: { id: 40, name: "Dani" },
-  };
-  const fight = (
-    id: number,
-    round: number,
-    slot: number,
-    red: { id: number; name: string },
-    blue: { id: number; name: string } | null,
-    winner: { id: number; name: string } | null,
-  ) =>
-    match(id, round, slot, {
-      athlete_red_id: red.id,
-      athlete_red_name: red.name,
-      athlete_blue_id: blue?.id ?? null,
-      athlete_blue_name: blue?.name ?? null,
-      status: winner ? (blue ? "finished" : "bye") : "pending",
-      winner_id: winner?.id ?? null,
-      winner_name: winner?.name ?? null,
-    });
-
-  it("gives silver to the final's loser and bronze to whoever lost to the champion", () => {
-    const { ana, bea, caro, dani } = people;
-    const matches = [
-      fight(1, 1, 0, ana, caro, ana),
-      fight(2, 1, 1, bea, dani, bea),
-      fight(3, 2, 0, ana, bea, bea),
-    ];
-    // Bea won the final against Ana and her semifinal against Dani.
-    expect(podium(matches)).toEqual({ gold: bea, silver: ana, bronze: dani });
-  });
-
-  it("has no bronze in a bracket of two, nor when the champion's semifinal was a bye", () => {
-    const { ana, bea, caro } = people;
-    expect(podium([fight(1, 1, 0, ana, bea, ana)])).toEqual({
-      gold: ana,
-      silver: bea,
-      bronze: null,
-    });
-    const matches = [
-      fight(1, 1, 0, ana, null, ana),
-      fight(2, 1, 1, bea, caro, bea),
-      fight(3, 2, 0, ana, bea, ana),
-    ];
-    expect(podium(matches)).toEqual({ gold: ana, silver: bea, bronze: null });
-  });
-
-  it("is null until the final is over", () => {
-    const { ana, bea, caro, dani } = people;
-    const matches = [
-      fight(1, 1, 0, ana, caro, ana),
-      fight(2, 1, 1, bea, dani, bea),
-      fight(3, 2, 0, ana, bea, null),
-    ];
-    expect(podium(matches)).toBeNull();
+  it("doesn't count matches won without a fight or without contest", () => {
+    expect(
+      bracketStats([
+        match(1, 1, 0, {
+          athlete_red_id: 1,
+          athlete_blue_id: 2,
+          status: "walkover",
+          winner_id: 1,
+        }),
+        match(2, 1, 1, {
+          athlete_red_id: 3,
+          athlete_blue_id: 4,
+          status: "no_contest",
+        }),
+        match(3, 2, 0, { athlete_red_id: 1, athlete_blue_id: null }),
+      ]),
+    ).toEqual({ matches: 1, athletes: 4, pending: 1 });
   });
 });
 

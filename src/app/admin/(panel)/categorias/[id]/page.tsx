@@ -1,11 +1,17 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import Link from "next/link";
+
 import { BracketView } from "@/components/bracket-view";
+import { secondaryButtonClass } from "@/components/button-classes";
+import { isBracketDone } from "@/lib/acta";
+import { getCategoryPodium } from "@/lib/api/ranking";
 import { ErrorNotice } from "@/components/error-notice";
 import { LoadingNotice } from "@/components/loading-notice";
 import { TitleBar } from "@/components/title-bar";
-import { formatAgeRange } from "@/lib/categories";
+import { NoBracketNotice } from "@/components/no-bracket-notice";
+import { formatAgeRange, noBracket } from "@/lib/categories";
 import { genderLabels } from "@/lib/labels";
 import {
   canWithdraw,
@@ -14,7 +20,6 @@ import {
 } from "@/lib/registrations";
 import { adminAttempt, getAdminApi } from "@/lib/session";
 
-import { GenerateBracket } from "./generate-bracket";
 import { RegisterAthleteButton } from "./register-athlete-dialog";
 import { RegistrationList } from "./registration-list";
 import { RegistrationsButton } from "./registrations-button";
@@ -70,6 +75,9 @@ async function AdminCategory({
   if (!tournament.ok) return <ErrorNotice message={tournament.error.message} />;
 
   const status = tournament.data.status;
+  const podium = bracket.ok
+    ? await getCategoryPodium(tournament.data.id, status, categoryId)
+    : null;
   const registered = registrations.data.length;
   const roster = sortByAthleteName(registrations.data);
   // The bracket only has names: the club comes from the registrations.
@@ -79,13 +87,32 @@ async function AdminCategory({
       registration.athlete.club.name,
     ]),
   );
+  const grades = Object.fromEntries(
+    registrations.data.map((registration) => [
+      registration.athlete_id,
+      registration.athlete.grade,
+    ]),
+  );
 
-  // The whole roster is only needed while athletes can still be registered.
-  const athletes = canWithdraw(status)
-    ? await adminAttempt(api.GET("/api/v1/athletes"))
-    : null;
-  if (athletes && !athletes.ok) {
-    return <ErrorNotice message={athletes.error.message} />;
+  // Only while athletes can still be registered: who fits the category (the API's rules) and
+  // who is already in another category of the tournament (the API allows one).
+  const [eligible, tournamentRegistrations] = canWithdraw(status)
+    ? await Promise.all([
+        adminAttempt(
+          api.GET("/api/v1/categories/{category_id}/eligible-athletes", path),
+        ),
+        adminAttempt(
+          api.GET("/api/v1/registrations", {
+            params: { query: { tournament_id: tournament.data.id } },
+          }),
+        ),
+      ])
+    : [null, null];
+  if (eligible && !eligible.ok) {
+    return <ErrorNotice message={eligible.error.message} />;
+  }
+  if (tournamentRegistrations && !tournamentRegistrations.ok) {
+    return <ErrorNotice message={tournamentRegistrations.error.message} />;
   }
 
   return (
@@ -106,14 +133,23 @@ async function AdminCategory({
       />
 
       {status === "draft" ? (
+        <p className="rounded-lg border border-dashed border-zinc-300 p-6 text-center text-zinc-600 dark:border-zinc-700 dark:text-zinc-400">
+          El torneo está en preparación: se puede inscribir cuando se abran las
+          inscripciones.
+        </p>
+      ) : canWithdraw(status) ? (
         <section className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-xl font-semibold">Inscritos</h2>
-            {athletes?.ok && (
+            {eligible?.ok && tournamentRegistrations?.ok && (
               <RegisterAthleteButton
                 categoryId={categoryId}
                 categoryName={`${category.data.age_label} · ${category.data.weight_label}`}
-                options={toAthleteOptions(athletes.data, registrations.data)}
+                options={toAthleteOptions(
+                  eligible.data,
+                  tournamentRegistrations.data,
+                  categoryId,
+                )}
               />
             )}
           </div>
@@ -121,7 +157,17 @@ async function AdminCategory({
         </section>
       ) : (
         <>
-          <RegistrationsButton registrations={roster} />
+          <div className="flex flex-wrap items-center gap-3">
+            <RegistrationsButton registrations={roster} />
+            {bracket.ok && isBracketDone(bracket.data.matches) && (
+              <Link
+                href={`/admin/categorias/${categoryId}/acta`}
+                className={secondaryButtonClass}
+              >
+                Imprimir acta
+              </Link>
+            )}
+          </div>
           {status === "finished" && (
             <p
               role="status"
@@ -134,20 +180,31 @@ async function AdminCategory({
             status === "in_progress" ? (
               <ScoringBracket
                 bracket={bracket.data}
+                podium={podium}
                 clubs={clubs}
+                grades={grades}
                 roundsToWin={category.data.rounds_to_win}
               />
             ) : (
-              <BracketView bracket={bracket.data} clubs={clubs} />
+              <BracketView
+                bracket={bracket.data}
+                podium={podium}
+                clubs={clubs}
+                grades={grades}
+              />
             )
-          ) : status === "in_progress" && registered >= 2 ? (
-            <GenerateBracket categoryId={categoryId} registered={registered} />
           ) : (
-            <p className="rounded-lg border border-dashed border-zinc-300 p-6 text-center text-zinc-600 dark:border-zinc-700 dark:text-zinc-400">
-              {registered < 2
-                ? `Hacen falta al menos 2 inscritos para generar la llave (hay ${registered}).`
-                : "La llave no fue sorteada."}
-            </p>
+            <NoBracketNotice
+              reason={noBracket(
+                status,
+                category.data,
+                registrations.data.map((registration) => ({
+                  name: registration.athlete.name,
+                  club: registration.athlete.club.name,
+                  weigh_in_status: registration.weigh_in_status,
+                })),
+              )}
+            />
           )}
         </>
       )}

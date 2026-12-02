@@ -85,77 +85,29 @@ export function currentRoundIndex(rounds: Round[]): number {
   return index === -1 ? Math.max(rounds.length - 1, 0) : index;
 }
 
-export type BracketStats = { matches: number; athletes: number };
+export type BracketStats = {
+  matches: number;
+  athletes: number;
+  /** Matches still to be fought, those waiting for an earlier result included. */
+  pending: number;
+};
 
-/** Real matches (a bye isn't fought) and distinct athletes across one or more brackets. */
+/** Matches that aren't fought: a bye, one won without a fight, one without contest. */
+const NOT_FOUGHT: Match["status"][] = ["bye", "walkover", "no_contest"];
+
+/** Real matches (the ones fought or to be fought) and distinct athletes across brackets. */
 export function bracketStats(matches: Match[]): BracketStats {
-  const fought = matches.filter((match) => match.status !== "bye");
+  const fought = matches.filter((match) => !NOT_FOUGHT.includes(match.status));
   const athletes = new Set(
     matches
       .flatMap((match) => [match.athlete_red_id, match.athlete_blue_id])
       .filter((id) => id !== null),
   );
-  return { matches: fought.length, athletes: athletes.size };
-}
-
-/** The winner of the final once it's been fought, or `null` while it's still on. */
-export type Placed = { id: number; name: string };
-
-/** The other athlete of a match, as `{ id, name }`, or null when that side is empty. */
-function opponent(match: Match, athleteId: number): Placed | null {
-  const red = match.athlete_red_id === athleteId;
-  const id = red ? match.athlete_blue_id : match.athlete_red_id;
-  const name = red ? match.athlete_blue_name : match.athlete_red_name;
-  return id === null ? null : { id, name: name ?? "" };
-}
-
-/**
- * The category's podium once the final is over: gold the champion, silver who lost the final and
- * bronze the semifinalist who lost to the champion (one bronze, no match for it, as Abel decided).
- * No bronze without a semifinal, or when the champion's semifinal was a bye. `null` before the
- * final ends.
- */
-export function podium(
-  matches: Match[],
-): { gold: Placed; silver: Placed | null; bronze: Placed | null } | null {
-  const gold = champion(matches);
-  if (!gold) return null;
-  const finalRound = Math.max(...matches.map((match) => match.round_number));
-  const inRound = (round: number) =>
-    matches.find(
-      (match) =>
-        match.round_number === round &&
-        (match.athlete_red_id === gold.id || match.athlete_blue_id === gold.id),
-    );
-  const final = inRound(finalRound);
-  const semifinal = inRound(finalRound - 1);
   return {
-    gold,
-    silver: final ? opponent(final, gold.id) : null,
-    bronze:
-      semifinal && semifinal.status === "finished"
-        ? opponent(semifinal, gold.id)
-        : null,
+    matches: fought.length,
+    athletes: athletes.size,
+    pending: pendingMatchCount(matches),
   };
-}
-
-export function champion(
-  matches: Match[],
-): { id: number; name: string } | null {
-  const final = matches.reduce<Match | null>(
-    (last, match) =>
-      !last || match.round_number > last.round_number ? match : last,
-    null,
-  );
-  if (!final || final.status !== "finished" || final.winner_id === null) {
-    return null;
-  }
-  const name =
-    final.winner_name ??
-    (final.winner_id === final.athlete_red_id
-      ? final.athlete_red_name
-      : final.athlete_blue_name);
-  return { id: final.winner_id, name: name ?? "" };
 }
 
 export type RoundRow = {

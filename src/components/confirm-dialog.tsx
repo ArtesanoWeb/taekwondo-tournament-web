@@ -9,6 +9,9 @@ type ConfirmDialogProps = {
   title: ReactNode;
   children: ReactNode;
   confirmLabel: string;
+  /** Sent with the form by the confirm button, for forms whose buttons say what to do. */
+  confirmName?: string;
+  confirmValue?: string;
 };
 
 /**
@@ -20,6 +23,8 @@ export function ConfirmDialog({
   title,
   children,
   confirmLabel,
+  confirmName,
+  confirmValue,
 }: ConfirmDialogProps) {
   const titleId = useId();
   const close = () => dialogRef.current?.close();
@@ -45,7 +50,13 @@ export function ConfirmDialog({
           >
             Cancelar
           </button>
-          <button type="submit" onClick={close} className={primaryButtonClass}>
+          <button
+            type="submit"
+            name={confirmName}
+            value={confirmValue}
+            onClick={close}
+            className={primaryButtonClass}
+          >
             {confirmLabel}
           </button>
         </div>

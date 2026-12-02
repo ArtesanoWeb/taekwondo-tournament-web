@@ -3,22 +3,29 @@
 import { useEffect, useRef, useState } from "react";
 
 import { BracketView } from "@/components/bracket-view";
-import type { Bracket, Match } from "@/lib/api/types";
+import { secondaryButtonClass } from "@/components/button-classes";
+import type { Bracket, CategoryPodium, Grade, Match } from "@/lib/api/types";
 import { groupRounds, matchesToScore } from "@/lib/bracket";
 
+import { ForfeitForm } from "./forfeit-form";
 import { MatchScoreForm } from "./match-score-form";
+import { UndoForfeitForm } from "./undo-forfeit-form";
 
 type ScoringBracketProps = {
   bracket: Bracket;
+  podium: CategoryPodium | null;
   roundsToWin: number;
   clubs: Record<number, string>;
+  grades: Record<number, Grade>;
 };
 
 /** The bracket as the main screen of a live category: tapping a ready match opens its scoring. */
 export function ScoringBracket({
   bracket,
+  podium,
   roundsToWin,
   clubs,
+  grades,
 }: ScoringBracketProps) {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const ready = matchesToScore(bracket.matches);
@@ -39,9 +46,20 @@ export function ScoringBracket({
       )}
       <BracketView
         bracket={bracket}
+        podium={podium}
         clubs={clubs}
+        grades={grades}
         selectableIds={new Set(ready.map((match) => match.id))}
         onSelectMatch={setSelectedId}
+        detailActions={(match, close) =>
+          match.status === "walkover" && match.forfeited_athlete_id ? (
+            <UndoForfeitForm
+              categoryId={bracket.category_id}
+              match={match}
+              onUndone={close}
+            />
+          ) : null
+        }
       />
       {selected && (
         <ScoreDialog
@@ -64,7 +82,7 @@ function ScoreDialog({
   roundsToWin,
   onClose,
 }: {
-  categoryId: number;
+  categoryId: number | null;
   match: Match;
   roundName: string;
   roundsToWin: number;
@@ -93,17 +111,27 @@ function ScoreDialog({
     >
       {/* `key`: each saved round starts with empty fields. The padding is on the content so a
           click on the backdrop is the only one that targets the dialog itself. */}
-      <div className="p-5">
+      <div className="flex flex-col gap-4 p-5">
         <MatchScoreForm
           key={match.round_scores.length}
           categoryId={categoryId}
           match={match}
           roundName={roundName}
           roundsToWin={roundsToWin}
-          onCancel={() => dialogRef.current?.close()}
           notice={notice}
           onNoticeChange={setNotice}
         />
+        {/* Only before the first round: once they fought, the API no longer takes a forfeit. */}
+        {match.round_scores.length === 0 && (
+          <ForfeitForm categoryId={categoryId} match={match} />
+        )}
+        <button
+          type="button"
+          onClick={() => dialogRef.current?.close()}
+          className={secondaryButtonClass}
+        >
+          Cerrar
+        </button>
       </div>
     </dialog>
   );

@@ -6,13 +6,11 @@ import { redirect } from "next/navigation";
 import { PUBLIC_TAG } from "@/lib/api/tags";
 
 import {
-  type CategoryFormValues,
-  parseCategoryForm,
-} from "@/lib/category-form";
-import {
   parseTournamentForm,
   type TournamentFormValues,
 } from "@/lib/tournament-form";
+import { parseDeadline } from "@/lib/deadline";
+import { parsePoints } from "@/lib/ranking";
 import { adminAttempt, getAdminApi } from "@/lib/session";
 
 /** The typed values come back on error so the form doesn't lose them. */
@@ -46,91 +44,116 @@ export async function createTournament(
   redirect(`/admin/torneos?creado=${result.data.id}`);
 }
 
-/** The typed values come back on error so the form doesn't lose them. */
-export type CategoryState = {
-  saved?: boolean;
+export type StatusActionState = {
   error?: string;
-  /** The tournament started meanwhile: the page is stale once the dialog closes. */
-  stale?: boolean;
-  values?: CategoryFormValues;
+  /** After starting: who didn't show up at the weigh-in (now `no_show`, they lose without fighting). */
+  notWeighedIn?: { name: string; club: string; category: string }[];
 };
 
-/** Adds a category to a tournament. Only while enrollment is open (else the API says 409). */
-export async function createCategory(
-  _previous: CategoryState,
+const STATUS_ACTIONS = ["open", "close", "start", "finish"] as const;
+export type StatusAction = (typeof STATUS_ACTIONS)[number];
+
+/**
+ * Moves a tournament one step along its lifecycle, never back: open the registration (draft →
+ * registration_open), close it now (→ weigh_in), start (→ in_progress, draws every bracket) or
+ * finish.
+ */
+export async function changeTournamentStatus(
+  _previous: StatusActionState,
   formData: FormData,
-): Promise<CategoryState> {
-  const field = (name: string) => String(formData.get(name) ?? "");
-  const values: CategoryFormValues = {
-    gender: field("gender"),
-    ageLabel: field("ageLabel"),
-    minAge: field("minAge"),
-    maxAge: field("maxAge"),
-    beltGroup: field("beltGroup"),
-    weightLabel: field("weightLabel"),
-    minWeight: field("minWeight"),
-    maxWeight: field("maxWeight"),
-    roundsToWin: field("roundsToWin"),
-  };
-  const tournamentId = Number(field("tournamentId"));
-  if (!Number.isInteger(tournamentId)) {
-    return { error: "No se pudo identificar el torneo.", values };
+): Promise<StatusActionState> {
+  const tournamentId = Number(formData.get("tournamentId"));
+  const action = STATUS_ACTIONS.find((name) => name === formData.get("action"));
+  if (!Number.isInteger(tournamentId) || action === undefined) {
+    return { error: "No se pudo identificar el torneo." };
   }
-  const parsed = parseCategoryForm(values);
-  if (!parsed.ok) return { error: parsed.error, values };
+
+  const api = await getAdminApi();
+  const options = { params: { path: { tournament_id: tournamentId } } };
+  const paths = {
+    open: "/api/v1/tournaments/{tournament_id}/open-registration",
+    close: "/api/v1/tournaments/{tournament_id}/close-registration",
+    start: "/api/v1/tournaments/{tournament_id}/start",
+    finish: "/api/v1/tournaments/{tournament_id}/finish",
+  } as const;
+  const result = await adminAttempt(api.POST(paths[action], options));
+  // e.g. 409 when finishing with matches still to play: `detail` names the pending categories.
+  if (!result.ok) return { error: result.error.message };
+
+  updateTag(PUBLIC_TAG);
+  refresh();
+  if (action === "start" && "not_weighed_in" in result.data) {
+    return {
+      notWeighedIn: result.data.not_weighed_in.map((registration) => ({
+        name: registration.name,
+        club: registration.club,
+        category: registration.category_name,
+      })),
+    };
+  }
+  return {};
+}
+
+export type DeadlineState = { error?: string; saved?: boolean };
+
+/** Sets or moves the registration deadline: only in draft or while it hasn't passed (else 409). */
+export async function setRegistrationDeadline(
+  _previous: DeadlineState,
+  formData: FormData,
+): Promise<DeadlineState> {
+  const tournamentId = Number(formData.get("tournamentId"));
+  if (!Number.isInteger(tournamentId)) {
+    return { error: "No se pudo identificar el torneo." };
+  }
+  const parsed = parseDeadline(
+    String(formData.get("date") ?? ""),
+    String(formData.get("time") ?? ""),
+  );
+  if (!parsed.ok) return { error: parsed.error };
 
   const api = await getAdminApi();
   const result = await adminAttempt(
-    api.POST("/api/v1/categories", {
-      body: {
-        ...parsed.fields,
-        tournament_id: tournamentId,
-        discipline: "sparring",
-      },
+    api.PATCH("/api/v1/tournaments/{tournament_id}", {
+      params: { path: { tournament_id: tournamentId } },
+      body: { registration_deadline: parsed.value },
     }),
   );
-  if (!result.ok) {
-    // 409 when the tournament was started meanwhile. Not refreshed here: the button that owns this
-    // dialog would disappear with it, taking the message along before it could be read.
-    return {
-      error: result.error.message,
-      stale: result.error.status === 409,
-      values,
-    };
-  }
+  // 422 when it isn't in the future or doesn't fall before the tournament's day.
+  if (!result.ok) return { error: result.error.message };
 
   updateTag(PUBLIC_TAG);
   refresh();
   return { saved: true };
 }
 
-export type StatusActionState = { error?: string };
+export type PointsState = { error?: string; saved?: boolean };
 
-/** Starts (draft → in progress) or finishes (in progress → finished) a tournament. Irreversible. */
-export async function changeTournamentStatus(
-  _previous: StatusActionState,
+/** The tournament's points for the club ranking: only while it's being prepared (else 409). */
+export async function setTournamentPoints(
+  _previous: PointsState,
   formData: FormData,
-): Promise<StatusActionState> {
+): Promise<PointsState> {
   const tournamentId = Number(formData.get("tournamentId"));
-  const action = formData.get("action");
-  if (
-    !Number.isInteger(tournamentId) ||
-    (action !== "start" && action !== "finish")
-  ) {
+  if (!Number.isInteger(tournamentId)) {
     return { error: "No se pudo identificar el torneo." };
   }
+  const parsed = parsePoints((key) => formData.get(key));
+  if (!parsed.ok) return { error: parsed.error };
 
   const api = await getAdminApi();
-  const options = { params: { path: { tournament_id: tournamentId } } };
   const result = await adminAttempt(
-    action === "start"
-      ? api.POST("/api/v1/tournaments/{tournament_id}/start", options)
-      : api.POST("/api/v1/tournaments/{tournament_id}/finish", options),
+    api.PATCH("/api/v1/tournaments/{tournament_id}", {
+      params: { path: { tournament_id: tournamentId } },
+      body: parsed.points,
+    }),
   );
-  // e.g. 409 when finishing with matches still to play: `detail` names the pending categories.
-  if (!result.ok) return { error: result.error.message };
+  if (!result.ok) {
+    // 409 when the tournament left draft meanwhile: show the page as it is now.
+    if (result.error.status === 409) refresh();
+    return { error: result.error.message };
+  }
 
   updateTag(PUBLIC_TAG);
   refresh();
-  return {};
+  return { saved: true };
 }

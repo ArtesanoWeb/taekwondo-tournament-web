@@ -8,3 +8,9 @@ export const PUBLIC_TAG = "publico";
 export function categoryTag(categoryId: number): string {
   return `categoria-${categoryId}`;
 }
+
+/**
+ * A tournament's podiums and club ranking: what a scored round or a forfeit may change, besides
+ * its category. Their reads are per tournament and the actions only know the category.
+ */
+export const RESULTS_TAG = "resultados";

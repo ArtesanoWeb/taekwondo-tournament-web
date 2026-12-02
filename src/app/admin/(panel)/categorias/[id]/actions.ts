@@ -2,35 +2,10 @@
 
 import { refresh, updateTag } from "next/cache";
 
-import { categoryTag, PUBLIC_TAG } from "@/lib/api/tags";
+import { categoryTag, PUBLIC_TAG, RESULTS_TAG } from "@/lib/api/tags";
 
 import { parseRoundPoints } from "@/lib/scoring";
 import { adminAttempt, getAdminApi } from "@/lib/session";
-
-export type GenerateBracketState = { error?: string };
-
-export async function generateBracket(
-  _previous: GenerateBracketState,
-  formData: FormData,
-): Promise<GenerateBracketState> {
-  const categoryId = Number(formData.get("categoryId"));
-  if (!Number.isInteger(categoryId)) {
-    return { error: "No se pudo identificar la categoría." };
-  }
-
-  const api = await getAdminApi();
-  const result = await adminAttempt(
-    api.POST("/api/v1/categories/{category_id}/bracket", {
-      params: { path: { category_id: categoryId } },
-    }),
-  );
-  if (!result.ok) return { error: result.error.message };
-
-  // `has_bracket` changes in the tournament's category list too.
-  updateTag(PUBLIC_TAG);
-  refresh();
-  return {};
-}
 
 export type RegisterState = {
   /** Who was just registered, so the admin sees it and can keep going. */
@@ -120,7 +95,8 @@ export async function addRound(
   const red = String(formData.get("red") ?? "");
   const blue = String(formData.get("blue") ?? "");
   const matchId = Number(formData.get("matchId"));
-  const categoryId = Number(formData.get("categoryId"));
+  // Empty in an exhibition bracket, which has no category: `Number("")` would be 0.
+  const categoryId = Number(formData.get("categoryId") || Number.NaN);
   const roundNumber = Number(formData.get("roundNumber"));
   if (!Number.isInteger(matchId) || !Number.isInteger(roundNumber)) {
     return { error: "No se pudo identificar el combate.", red, blue };
@@ -153,6 +129,7 @@ export async function addRound(
   updateTag(
     Number.isInteger(categoryId) ? categoryTag(categoryId) : PUBLIC_TAG,
   );
+  updateTag(RESULTS_TAG);
   refresh();
   return {};
 }
@@ -165,4 +142,73 @@ function isRoundOutOfOrder(error: { status: number; message: string }) {
   return (
     error.status === 409 && error.message.startsWith("El round que sigue es el")
   );
+}
+
+export type ForfeitState = { error?: string };
+
+/** One athlete doesn't show up: the match becomes a walkover for the other one, who advances. */
+export async function forfeitMatch(
+  _previous: ForfeitState,
+  formData: FormData,
+): Promise<ForfeitState> {
+  const ids = readForfeitForm(formData);
+  if (!ids || ids.athleteId === null) {
+    return { error: "No se pudo identificar el combate." };
+  }
+
+  const api = await getAdminApi();
+  const result = await adminAttempt(
+    api.POST("/api/v1/matches/{match_id}/forfeit", {
+      params: { path: { match_id: ids.matchId } },
+      body: { athlete_id: ids.athleteId },
+    }),
+  );
+  if (!result.ok) {
+    // 409 when the match changed meanwhile (a round loaded from another phone): show it as it is.
+    if (result.error.status === 409) refresh();
+    return { error: result.error.message };
+  }
+
+  updateTag(ids.tag);
+  updateTag(RESULTS_TAG);
+  refresh();
+  return {};
+}
+
+/** Takes back a forfeit marked by mistake: the match is pending again and the winner leaves the next one. */
+export async function undoForfeit(
+  _previous: ForfeitState,
+  formData: FormData,
+): Promise<ForfeitState> {
+  const ids = readForfeitForm(formData);
+  if (!ids) return { error: "No se pudo identificar el combate." };
+
+  const api = await getAdminApi();
+  const result = await adminAttempt(
+    api.DELETE("/api/v1/matches/{match_id}/forfeit", {
+      params: { path: { match_id: ids.matchId } },
+    }),
+  );
+  if (!result.ok) {
+    // 409 when the winner already fought the next match: nothing changed, the message says why.
+    return { error: result.error.message };
+  }
+
+  updateTag(ids.tag);
+  updateTag(RESULTS_TAG);
+  refresh();
+  return {};
+}
+
+function readForfeitForm(formData: FormData) {
+  const matchId = Number(formData.get("matchId"));
+  const athleteId = Number(formData.get("athleteId") || Number.NaN);
+  // Empty in an exhibition bracket, which has no category.
+  const categoryId = Number(formData.get("categoryId") || Number.NaN);
+  if (!Number.isInteger(matchId)) return null;
+  return {
+    matchId,
+    athleteId: Number.isInteger(athleteId) ? athleteId : null,
+    tag: Number.isInteger(categoryId) ? categoryTag(categoryId) : PUBLIC_TAG,
+  };
 }
