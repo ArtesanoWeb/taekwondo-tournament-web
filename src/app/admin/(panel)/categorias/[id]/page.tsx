@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { BracketView } from "@/components/bracket-view";
+import { getCategoryPodium } from "@/lib/api/ranking";
 import { ErrorNotice } from "@/components/error-notice";
 import { LoadingNotice } from "@/components/loading-notice";
 import { TitleBar } from "@/components/title-bar";
@@ -70,6 +71,9 @@ async function AdminCategory({
   if (!tournament.ok) return <ErrorNotice message={tournament.error.message} />;
 
   const status = tournament.data.status;
+  const podium = bracket.ok
+    ? await getCategoryPodium(tournament.data.id, status, categoryId)
+    : null;
   const registered = registrations.data.length;
   const roster = sortByAthleteName(registrations.data);
   // The bracket only has names: the club comes from the registrations.
@@ -145,6 +149,7 @@ async function AdminCategory({
             status === "in_progress" ? (
               <ScoringBracket
                 bracket={bracket.data}
+                podium={podium}
                 clubs={clubs}
                 grades={grades}
                 roundsToWin={category.data.rounds_to_win}
@@ -152,6 +157,7 @@ async function AdminCategory({
             ) : (
               <BracketView
                 bracket={bracket.data}
+                podium={podium}
                 clubs={clubs}
                 grades={grades}
               />

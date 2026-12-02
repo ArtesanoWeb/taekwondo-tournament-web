@@ -12,6 +12,11 @@ export type Registrant = Schemas["RegistrantRead"];
 export type Bracket = Schemas["BracketRead"];
 export type Match = Schemas["MatchRead"];
 export type RoundScore = Schemas["RoundScoreRead"];
+/** A category's medals as the API decides them, `null` while undecided. */
+export type CategoryPodium = Schemas["CategoryPodiumRead"];
+export type PodiumAthlete = Schemas["PodiumAthleteRead"];
+/** One club's line in a tournament's ranking. */
+export type ClubRankingRow = Schemas["ClubRankingRead"];
 
 export type TournamentStatus = Schemas["TournamentStatus"];
 export type MatchStatus = Schemas["MatchStatus"];

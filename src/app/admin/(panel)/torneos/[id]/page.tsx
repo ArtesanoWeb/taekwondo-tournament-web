@@ -21,6 +21,7 @@ import { adminAttempt, getAdminApi } from "@/lib/session";
 import { StatusAction } from "../status-action";
 
 import { DeadlineCard } from "./deadline-card";
+import { PointsCard } from "./points-card";
 
 export default function AdminTournamentPage({
   params,
@@ -133,6 +134,7 @@ async function AdminTournamentDetail({
       {status !== "finished" && (
         <section className="flex flex-col gap-3">
           {preparing && <DeadlineCard tournament={tournament.data} />}
+          {status === "draft" && <PointsCard tournament={tournament.data} />}
           {status === "weigh_in" && (
             <WeighInCard tournamentId={tournament.data.id} counts={weighIn} />
           )}

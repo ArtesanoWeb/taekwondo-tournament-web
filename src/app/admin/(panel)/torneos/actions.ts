@@ -10,6 +10,7 @@ import {
   type TournamentFormValues,
 } from "@/lib/tournament-form";
 import { parseDeadline } from "@/lib/deadline";
+import { parsePoints } from "@/lib/ranking";
 import { adminAttempt, getAdminApi } from "@/lib/session";
 
 /** The typed values come back on error so the form doesn't lose them. */
@@ -119,6 +120,38 @@ export async function setRegistrationDeadline(
   );
   // 422 when it isn't in the future or doesn't fall before the tournament's day.
   if (!result.ok) return { error: result.error.message };
+
+  updateTag(PUBLIC_TAG);
+  refresh();
+  return { saved: true };
+}
+
+export type PointsState = { error?: string; saved?: boolean };
+
+/** The tournament's points for the club ranking: only while it's being prepared (else 409). */
+export async function setTournamentPoints(
+  _previous: PointsState,
+  formData: FormData,
+): Promise<PointsState> {
+  const tournamentId = Number(formData.get("tournamentId"));
+  if (!Number.isInteger(tournamentId)) {
+    return { error: "No se pudo identificar el torneo." };
+  }
+  const parsed = parsePoints((key) => formData.get(key));
+  if (!parsed.ok) return { error: parsed.error };
+
+  const api = await getAdminApi();
+  const result = await adminAttempt(
+    api.PATCH("/api/v1/tournaments/{tournament_id}", {
+      params: { path: { tournament_id: tournamentId } },
+      body: parsed.points,
+    }),
+  );
+  if (!result.ok) {
+    // 409 when the tournament left draft meanwhile: show the page as it is now.
+    if (result.error.status === 409) refresh();
+    return { error: result.error.message };
+  }
 
   updateTag(PUBLIC_TAG);
   refresh();

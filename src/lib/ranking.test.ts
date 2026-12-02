@@ -1,83 +1,104 @@
 import { describe, expect, it } from "vitest";
 
-import type { Match } from "@/lib/api/types";
+import type { CategoryPodium } from "@/lib/api/types";
 
-import { categoryAwards, rankClubs } from "./ranking";
+import { parsePoints, pointsLegend, withoutFightChampions } from "./ranking";
 
-const match = (overrides: Partial<Match>): Match => ({
-  id: 0,
-  round_number: 1,
-  slot: 0,
-  athlete_red_id: null,
-  athlete_red_name: null,
-  athlete_blue_id: null,
-  athlete_blue_name: null,
-  athlete_red_disqualified: false,
-  athlete_blue_disqualified: false,
-  winner_id: null,
-  winner_name: null,
-  next_match_id: null,
-  status: "finished",
-  round_scores: [],
+const athlete = (id: number, name: string) => ({
+  id,
+  name,
+  club_id: 1,
+  club_name: "Club Halcones",
+});
+
+const podium = (
+  category_id: number,
+  overrides: Partial<CategoryPodium> = {},
+): CategoryPodium => ({
+  category_id,
+  category_name: `Categoría ${category_id}`,
+  gold: null,
+  silver: null,
+  bronze: null,
+  without_fight: false,
   ...overrides,
 });
 
-// A bracket of four: 1 beats 2 and 3 beats 4 in the semifinals, 1 beats 3 in the final.
-const fourAthletes = [
-  match({ id: 1, athlete_red_id: 1, athlete_blue_id: 2, winner_id: 1 }),
-  match({
-    id: 2,
-    slot: 1,
-    athlete_red_id: 3,
-    athlete_blue_id: 4,
-    winner_id: 3,
-  }),
-  match({
-    id: 3,
-    round_number: 2,
-    athlete_red_id: 1,
-    athlete_blue_id: 3,
-    winner_id: 1,
-  }),
-];
-const clubs = { 1: "Halcones", 2: "Dojang", 3: "Tigres", 4: "Halcones" };
-
-describe("categoryAwards", () => {
-  it("gives gold, silver and the single bronze to the athletes' clubs", () => {
-    expect(categoryAwards(fourAthletes, clubs)).toEqual([
-      { club: "Halcones", award: "gold" },
-      { club: "Tigres", award: "silver" },
-      { club: "Dojang", award: "bronze" },
+describe("withoutFightChampions", () => {
+  it("keeps only the champions who never fought, in the API's order", () => {
+    const podiums = [
+      podium(1, { gold: athlete(10, "Ana"), without_fight: true }),
+      podium(2, { gold: athlete(20, "Bea"), silver: athlete(30, "Caro") }),
+      podium(3),
+      podium(4, { gold: athlete(40, "Dani"), without_fight: true }),
+    ];
+    expect(withoutFightChampions(podiums)).toEqual([
+      {
+        categoryId: 1,
+        categoryName: "Categoría 1",
+        athlete: athlete(10, "Ana"),
+      },
+      {
+        categoryId: 4,
+        categoryName: "Categoría 4",
+        athlete: athlete(40, "Dani"),
+      },
     ]);
   });
 
-  it("gives nothing while the final is still on", () => {
-    const unfinished = fourAthletes.map((m) =>
-      m.round_number === 2
-        ? { ...m, status: "pending" as const, winner_id: null }
-        : m,
-    );
-    expect(categoryAwards(unfinished, clubs)).toEqual([]);
+  it("is empty when every champion fought or nothing is decided yet", () => {
+    expect(withoutFightChampions([podium(1), podium(2)])).toEqual([]);
   });
 });
 
-describe("rankClubs", () => {
-  it("adds 7, 3, 1 and 1 per category without a fight, and breaks ties by medals", () => {
+describe("pointsLegend", () => {
+  it("lists the five results with this tournament's points", () => {
     expect(
-      rankClubs([
-        { club: "Tigres", award: "silver" },
-        { club: "Tigres", award: "silver" },
-        { club: "Tigres", award: "walkover" },
-        { club: "Halcones", award: "gold" },
-        { club: "Dojang", award: "bronze" },
-        { club: "Andes", award: "walkover" },
-      ]).map(({ club, points }) => [club, points]),
-    ).toEqual([
-      ["Halcones", 7],
-      ["Tigres", 7],
-      // Same points: the bronze beats a category without a fight.
-      ["Dojang", 1],
-      ["Andes", 1],
-    ]);
+      pointsLegend({
+        points_gold: 10,
+        points_silver: 5,
+        points_bronze: 2,
+        points_without_fight: 1,
+        points_festival: 7,
+      }),
+    ).toBe("Oro 10 · Plata 5 · Bronce 2 · Sin pelea 1 · Festival 7");
+  });
+});
+
+describe("parsePoints", () => {
+  const form = (values: Record<string, string>) => (key: string) =>
+    values[key] ?? null;
+  const valid = {
+    points_gold: "7",
+    points_silver: "3",
+    points_bronze: "1",
+    points_without_fight: "1",
+    points_festival: "0",
+  };
+
+  it("reads the five points as whole numbers", () => {
+    expect(parsePoints(form(valid))).toEqual({
+      ok: true,
+      points: {
+        points_gold: 7,
+        points_silver: 3,
+        points_bronze: 1,
+        points_without_fight: 1,
+        points_festival: 0,
+      },
+    });
+  });
+
+  it("names the first value that isn't a whole number from 0 to 1000", () => {
+    expect(parsePoints(form({ ...valid, points_silver: "" }))).toEqual({
+      ok: false,
+      error: "Plata: un número entero de 0 a 1000.",
+    });
+    expect(parsePoints(form({ ...valid, points_bronze: "1.5" }))).toMatchObject(
+      { ok: false },
+    );
+    expect(
+      parsePoints(form({ ...valid, points_festival: "1001" })),
+    ).toMatchObject({ ok: false, error: expect.stringMatching(/^Festival/) });
   });
 });
