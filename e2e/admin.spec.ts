@@ -165,6 +165,62 @@ test.describe("ciclo de un torneo en el admin", () => {
     await expect(page).toHaveURL(new RegExp(`/admin/torneos/${tournamentId}$`));
   });
 
+  test("áreas: crear, editar y borrar", async ({ page }) => {
+    await page.goto(`/admin/torneos/${tournamentId}`);
+    const card = page.getByRole("region", { name: "Áreas de competición" });
+    // Every tournament is born with two.
+    await expect(card).toContainText("2 áreas");
+    await expect(card).toContainText("categorías sin área");
+    await card.getByRole("link", { name: "Editar" }).click();
+    await expect(page).toHaveURL(/\/areas$/);
+
+    // A new one, with the name and color proposed.
+    await page.getByRole("button", { name: "Nueva área" }).click();
+    const form = page.getByRole("dialog", { name: "Nueva área" });
+    await expect(form.getByLabel("Nombre")).toHaveValue("Área 3");
+    await form.getByText("Morado").click();
+    await form.getByRole("button", { name: "Guardar" }).click();
+    const create = page.getByRole("dialog", { name: "¿Crear el área?" });
+    await expect(create).toContainText("Área 3");
+    await expect(create).toContainText("Morado");
+    await create.getByRole("button", { name: "Sí, crear" }).click();
+    await expect(form).toBeHidden();
+    await expect(page.getByRole("heading", { name: "Área 3" })).toBeVisible();
+
+    // A repeated name: the API's error, without losing what was typed.
+    await page.getByRole("button", { name: "Editar Área 3" }).click();
+    const edit = page.getByRole("dialog", { name: "Editar Área 3" });
+    const save = async () => {
+      await edit.getByRole("button", { name: "Guardar" }).click();
+      await page
+        .getByRole("dialog", { name: "¿Guardar los cambios?" })
+        .getByRole("button", { name: "Sí, guardar" })
+        .click();
+    };
+    await edit.getByLabel("Nombre").fill("Área 1");
+    await save();
+    await expect(edit.getByRole("alert")).toBeVisible();
+    await expect(edit.getByLabel("Nombre")).toHaveValue("Área 1");
+    await edit.getByLabel("Nombre").fill("Tatami central");
+    await save();
+    await expect(edit).toBeHidden();
+    await expect(
+      page.getByRole("heading", { name: "Tatami central" }),
+    ).toBeVisible();
+
+    await page.getByRole("button", { name: "Borrar Tatami central" }).click();
+    await page
+      .getByRole("dialog", { name: "¿Borrar «Tatami central»?" })
+      .getByRole("button", { name: "Sí, borrar" })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "Tatami central" }),
+    ).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: /^Área \d$/ })).toHaveCount(
+      2,
+    );
+  });
+
   test("fijar la fecha límite y abrir las inscripciones", async ({ page }) => {
     await page.goto(`/admin/torneos/${tournamentId}`);
     // Without a deadline the registration can't be opened.
