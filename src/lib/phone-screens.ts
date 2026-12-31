@@ -8,6 +8,7 @@ const adminScreensWithoutBottomNav = [
   /^\/admin\/torneos\/\d+$/,
   /^\/admin\/torneos\/\d+\/pesaje$/,
   /^\/admin\/torneos\/\d+\/estructura$/,
+  /^\/admin\/torneos\/\d+\/areas$/,
   /^\/admin\/categorias\/\d+$/,
   /^\/admin\/exhibiciones\/\d+$/,
   /^\/admin\/rankings\/\d+$/,

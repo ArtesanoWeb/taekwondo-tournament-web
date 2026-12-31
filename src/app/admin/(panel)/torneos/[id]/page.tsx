@@ -23,6 +23,7 @@ import { adminAttempt, getAdminApi } from "@/lib/session";
 
 import { StatusAction } from "../status-action";
 
+import { AreasCard } from "./areas/areas-card";
 import { DeadlineCard } from "./deadline-card";
 import { ExhibitionSection } from "./exhibition-section";
 import { PointsCard } from "./points-card";
@@ -124,7 +125,12 @@ async function AdminTournamentDetail({
   const { status } = tournament.data;
   const started = status === "in_progress" || status === "finished";
   const path = { params: { path: { tournament_id: tournamentId } } };
-  const [exhibitions, candidates] = await Promise.all([
+  const [areas, exhibitions, candidates] = await Promise.all([
+    status === "finished"
+      ? null
+      : adminAttempt(
+          api.GET("/api/v1/tournaments/{tournament_id}/areas", path),
+        ),
     started
       ? adminAttempt(
           api.GET(
@@ -181,6 +187,14 @@ async function AdminTournamentDetail({
             />
           )}
           {status === "draft" && <PointsCard tournament={tournament.data} />}
+          {areas && (
+            <AreasCard
+              tournamentId={tournamentId}
+              areas={areas}
+              categories={categories.data}
+              started={started}
+            />
+          )}
           {status === "weigh_in" && (
             <WeighInCard tournamentId={tournament.data.id} counts={weighIn} />
           )}

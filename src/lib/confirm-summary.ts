@@ -3,6 +3,7 @@
 
 import type { AthleteFormValues } from "@/lib/athlete-form";
 import type { Grade } from "@/lib/api/types";
+import { areaColorLabel } from "@/lib/areas";
 import type { AthleteOption } from "@/lib/registrations";
 import { formatDate } from "@/lib/format";
 import { genderLabels, gradeLabels } from "@/lib/labels";
@@ -69,6 +70,18 @@ export function clubSummary(name: string, previousName?: string): SummaryRow[] {
   return previousName === undefined
     ? rows
     : withChanges(rows, [{ label: "Nombre", value: previousName }]);
+}
+
+/** An area's name and color (by its name, as the form shows it). */
+export function areaSummary(
+  area: { name: string; color: string },
+  previous?: { name: string; color: string },
+): SummaryRow[] {
+  const rows = ({ name, color }: { name: string; color: string }) => [
+    { label: "Nombre", value: text(name) },
+    { label: "Color", value: areaColorLabel(color) },
+  ];
+  return previous ? withChanges(rows(area), rows(previous)) : rows(area);
 }
 
 type ClubName = { id: number; name: string };
