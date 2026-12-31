@@ -69,3 +69,22 @@ token; el navegador nunca ve el token ni llama a la API.
 **Alternativas descartadas.** `localStorage` (expuesto a XSS y obliga a CORS en la API); una librería
 de sesiones como iron-session o Auth.js (cifrar un token que ya está firmado no agrega seguridad y
 suma una dependencia y un secreto que mantener).
+
+## 2026-12-31 — Organic Driven Development (ODD)
+
+**Contexto.** El trabajo se hace con un agente de código y revisión del usuario por issue. Hasta la
+v0.8.0 todos los cambios seguían el mismo camino, y en las funcionalidades largas (pesaje, ciclo del
+torneo) el contexto quedaba repartido entre la memoria del agente, los issues y Notion.
+
+**Decisión.** Adoptar ODD en su versión mínima, sin instalar herramientas: las reglas en
+`AGENTS.md` («Cómo trabajamos») y un documento por funcionalidad grande en `docs/tasks/`.
+
+**Por qué.**
+
+- Los cambios chicos (las correcciones de una revisión) no necesitan planificación: se retoman con el
+  pedido y el `git diff`.
+- Las funcionalidades grandes guardan las palabras literales del pedido en un solo lugar del repo,
+  así no se pierden entre sesiones ni se deforman al resumirlas.
+- Se descartó SDD (Spec Driven Development) como camino por defecto: pide una especificación completa
+  para cualquier cambio. Queda para contratos compartidos, como la API con el backend, que ya tiene su
+  propia documentación (`docs/API.md` del backend).
