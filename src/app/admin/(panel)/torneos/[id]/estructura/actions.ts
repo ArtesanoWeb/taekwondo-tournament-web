@@ -33,7 +33,13 @@ async function putStructure(
     }),
   );
   if (!result.ok) return { ok: false, error: result.error.message };
-  return { ok: true, categories: result.data.categories };
+  // Like the lists it's compared with: only the sparring ones.
+  return {
+    ok: true,
+    categories: result.data.categories.filter(
+      (category) => category.discipline !== "poomsae",
+    ),
+  };
 }
 
 export async function previewStructure(

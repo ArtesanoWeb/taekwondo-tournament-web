@@ -36,6 +36,11 @@ export type GroupDraft = {
   id: number | null;
   name: string;
   fromGrade: Grade;
+  /** Not edited here, but sent back as they came: the API erases the ones it doesn't get. */
+  poomsaeMinimums?: Pick<
+    CategoryStructure["grade_groups"][number],
+    "poomsae_min_gold" | "poomsae_min_silver" | "poomsae_min_bronze"
+  >;
 };
 
 export type DivisionDraft = {
@@ -72,6 +77,11 @@ export function toDraft(structure: CategoryStructure): StructureDraft {
       id: group.id,
       name: group.name,
       fromGrade: group.from_grade,
+      poomsaeMinimums: {
+        poomsae_min_gold: group.poomsae_min_gold,
+        poomsae_min_silver: group.poomsae_min_silver,
+        poomsae_min_bronze: group.poomsae_min_bronze,
+      },
     })),
     divisions: structure.age_divisions
       .filter((division) => !isFestival(division))
@@ -145,6 +155,7 @@ export function toUpdate(
         ...(group.id !== null && { id: group.id }),
         name: group.name.trim(),
         from_grade: group.fromGrade,
+        ...group.poomsaeMinimums,
       })),
       age_divisions: divisions,
     },

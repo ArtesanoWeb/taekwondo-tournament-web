@@ -21,7 +21,11 @@ async function adminApi(request: APIRequestContext) {
     form: { username: "admin", password: "admin" },
   });
   const { access_token } = await login.json();
-  return async (method: "get" | "post", path: string, data?: object) => {
+  return async (
+    method: "get" | "post" | "put",
+    path: string,
+    data?: object,
+  ) => {
     const response = await request[method](`${API_URL}/api/v1${path}`, {
       headers: { Authorization: `Bearer ${access_token}` },
       data,
@@ -131,8 +135,32 @@ test.describe("ciclo de un torneo en el admin", () => {
     await expect(card.getByRole("definition").first()).toHaveText("10");
   });
 
-  test("estructura de categorías: vista previa y guardar", async ({ page }) => {
+  test("estructura de categorías: vista previa y guardar", async ({
+    page,
+    request,
+  }) => {
+    // Poomsae minimums have no screen: saving the structure must not erase them.
+    const api = await adminApi(request);
+    const path = `/tournaments/${tournamentId}/category-structure`;
+    const structure = await api("get", path);
+    structure.grade_groups[0].poomsae_min_gold = 8.5;
+    await api("put", path, {
+      grade_groups: structure.grade_groups,
+      age_divisions: structure.age_divisions.slice(1),
+    });
+    const sparring = await api(
+      "get",
+      `/categories?tournament_id=${tournamentId}&discipline=sparring`,
+    );
+
     await page.goto(`/admin/torneos/${tournamentId}`);
+    // Only the sparring ones are listed and counted.
+    await expect(
+      page.getByRole("region", { name: "Estructura de categorías" }),
+    ).toContainText(`${sparring.length} categorías`);
+    await expect(page.locator('a[href^="/admin/categorias/"]')).toHaveCount(
+      sparring.length,
+    );
     await page
       .getByRole("region", { name: "Estructura de categorías" })
       .getByRole("link", { name: "Editar" })
@@ -155,7 +183,9 @@ test.describe("ciclo de un torneo en el admin", () => {
     await firstName.fill(`${name} E2E`);
     await page.getByRole("button", { name: "Ver vista previa" }).click();
     await expect(
-      page.getByText(/^Estructura válida: quedarían \d+ categorías/),
+      page.getByText(
+        `Estructura válida: quedarían ${sparring.length} categorías (ahora ${sparring.length}`,
+      ),
     ).toBeVisible();
     await save.click();
     await page
@@ -163,6 +193,11 @@ test.describe("ciclo de un torneo en el admin", () => {
       .getByRole("button", { name: "Sí, guardar" })
       .click();
     await expect(page).toHaveURL(new RegExp(`/admin/torneos/${tournamentId}$`));
+    const saved = await api("get", path);
+    expect(saved.grade_groups[0]).toMatchObject({
+      name: `${name} E2E`,
+      poomsae_min_gold: 8.5,
+    });
   });
 
   test("áreas: crear, editar y borrar", async ({ page }) => {
@@ -289,9 +324,13 @@ test.describe("ciclo de un torneo en el admin", () => {
     const first = everyone.find(
       (candidate: { name: string }) => candidate.name === athletes[0],
     );
-    const [category] = await api(
+    const eligible = await api(
       "get",
       `/athletes/${first.id}/eligible-categories?tournament_id=${tournamentId}`,
+    );
+    const category = eligible.find(
+      (candidate: { discipline: string }) =>
+        candidate.discipline === "sparring",
     );
     categoryId = category.id;
 

@@ -66,9 +66,10 @@ export async function getTournament(id: number): Promise<Loaded<Tournament>> {
 }
 
 /**
- * A tournament's categories. Every tournament comes with the ~200 of its structure, most of them
- * empty: `withRegistrants` asks only for those with someone registered, which the API answers
- * from the weigh-in on (403 before, see `registrantsArePublic`).
+ * A tournament's sparring categories: the poomsae ones have no weight or bracket, and no screen
+ * yet. Every tournament comes with the ~200 of its structure, most of them empty:
+ * `withRegistrants` asks only for those with someone registered, which the API answers from the
+ * weigh-in on (403 before, see `registrantsArePublic`).
  */
 export async function getCategories(
   tournamentId: number,
@@ -81,6 +82,7 @@ export async function getCategories(
       params: {
         query: {
           tournament_id: tournamentId,
+          discipline: "sparring",
           ...(withRegistrants && { has_registrants: true }),
         },
       },

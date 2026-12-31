@@ -112,8 +112,18 @@ describe("toUpdate", () => {
       ok: true,
       body: {
         grade_groups: [
-          { id: 1, name: "Iniciación", from_grade: "kup_10" },
-          { id: 2, name: "Avanzados", from_grade: "kup_5" },
+          {
+            id: 1,
+            name: "Iniciación",
+            from_grade: "kup_10",
+            ...noPoomsaeMinimums,
+          },
+          {
+            id: 2,
+            name: "Avanzados",
+            from_grade: "kup_5",
+            ...noPoomsaeMinimums,
+          },
         ],
         age_divisions: [
           {
@@ -129,6 +139,25 @@ describe("toUpdate", () => {
           },
         ],
       },
+    });
+  });
+
+  it("keeps the poomsae minimums, which the API erases when they aren't sent", () => {
+    const minimums = {
+      poomsae_min_gold: 8.5,
+      poomsae_min_silver: 7,
+      poomsae_min_bronze: null,
+    };
+    const [first, second] = structure.grade_groups;
+    const result = toUpdate(
+      toDraft({
+        ...structure,
+        grade_groups: [{ ...first, ...minimums }, second],
+      }),
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      body: { grade_groups: [minimums, noPoomsaeMinimums] },
     });
   });
 

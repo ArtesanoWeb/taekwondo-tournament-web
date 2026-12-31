@@ -62,6 +62,7 @@ async function Areas({
         params: {
           query: {
             tournament_id: tournamentId,
+            discipline: "sparring",
             ...(registrantsArePublic(status) && { has_registrants: true }),
           },
         },

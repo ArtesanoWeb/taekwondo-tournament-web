@@ -41,7 +41,9 @@ async function Structure({
     ),
     adminAttempt(
       api.GET("/api/v1/categories", {
-        params: { query: { tournament_id: tournamentId } },
+        params: {
+          query: { tournament_id: tournamentId, discipline: "sparring" },
+        },
       }),
     ),
   ]);

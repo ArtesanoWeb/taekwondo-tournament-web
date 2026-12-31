@@ -76,6 +76,7 @@ async function AdminTournamentDetail({
       params: {
         query: {
           tournament_id: tournamentId,
+          discipline: "sparring",
           ...(registrantsArePublic(tournament.data.status) && {
             has_registrants: true,
           }),
