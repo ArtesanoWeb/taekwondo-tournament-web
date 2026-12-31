@@ -15,9 +15,29 @@ export interface paths {
         put?: never;
         /**
          * Iniciar sesión
-         * @description Recibe `username` y `password` como formulario (`application/x-www-form-urlencoded`) y devuelve un token JWT que dura 8 horas. Se envía luego como `Authorization: Bearer <token>`.
+         * @description Recibe `username` y `password` como formulario (`application/x-www-form-urlencoded`) y devuelve un token JWT que dura 8 horas, con los roles del usuario. Sirve el administrador del servidor y los usuarios del equipo (activos). Se envía luego como `Authorization: Bearer <token>`.
          */
         post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Quién soy
+         * @description Usuario y roles del token, leídos de la base en este momento (un cambio de roles vale en el siguiente request).
+         */
+        get: operations["read_current_user"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -87,7 +107,7 @@ export interface paths {
         put?: never;
         /**
          * Crear un atleta
-         * @description Crea un atleta asignado a un club que ya existe. El CI es opcional; si se informa, no puede repetirse y, si no cumple el formato, responde 422. Requiere token.
+         * @description Crea un atleta asignado a un club que ya existe. El CI es opcional; si se informa, no puede repetirse y, si no cumple el formato, responde 422. `similar_athlete_ids` avisa de atletas con el mismo nombre (sin tildes ni mayúsculas) y la misma fecha de nacimiento: es solo un aviso, el atleta se guardó. Requiere token.
          */
         post: operations["create_athlete"];
         delete?: never;
@@ -115,7 +135,7 @@ export interface paths {
         head?: never;
         /**
          * Actualizar un atleta
-         * @description Modifica solo los campos que se envían (un `null` en un campo que no sea `ci` ni `height_cm` se ignora). `ci` con `null` o texto vacío lo borra; `height_cm` con `null` también. Si el cambio de **género, peso, grado o fecha de nacimiento** afecta inscripciones: en un torneo en `weigh_in` o `in_progress` se rechaza (409) si el atleta deja de cumplir las reglas de su categoría; en un torneo en `registration_open`, si el atleta deja de cumplir las reglas de la categoría hay que confirmar con `confirm_withdrawal=true`, y entonces se lo retira de ella (sin la confirmación responde 409 con las categorías afectadas y no cambia nada); en un torneo finalizado se permite y la inscripción no se toca. Requiere token.
+         * @description Modifica solo los campos que se envían (un `null` en un campo que no sea `ci` ni `height_cm` se ignora). `ci` con `null` o texto vacío lo borra; `height_cm` con `null` también. Si el cambio de **género, peso, grado o fecha de nacimiento** afecta inscripciones: en un torneo en `in_progress` se rechaza (409) si el atleta deja de cumplir las reglas de su categoría; en un torneo en `registration_open` o `weigh_in`, si deja de cumplirlas hay que confirmar con `confirm_withdrawal=true` (sin la confirmación responde 409 con las categorías afectadas y no cambia nada) y entonces su inscripción pasa sola a la categoría de la misma modalidad (combate o poomsae) del mismo torneo donde ahora encaja (en combate, pesaje `pending` sin pesos; `moved_registrations`) o, si no encaja en ninguna, se la retira (`withdrawn_category_ids`); en un torneo finalizado se permite y la inscripción no se toca. La respuesta trae `similar_athlete_ids` (atletas parecidos, sin contarse a sí mismo). Requiere token.
          */
         patch: operations["update_athlete"];
         trace?: never;
@@ -129,7 +149,7 @@ export interface paths {
         };
         /**
          * Listar las categorías en las que encaja un atleta
-         * @description Devuelve, ordenadas por id, las categorías del torneo `tournament_id` que cumplen la regla de `POST /registrations` para este atleta (género, peso, edad y grupo de grado). Es la consulta inversa de `GET /categories/{id}/eligible-athletes`; la usará la inscripción pública. Con la estructura de la Copa Diamante un atleta normalmente encaja en exactamente una categoría. No mira si el atleta ya está inscrito ni el estado del torneo. Requiere token.
+         * @description Devuelve, ordenadas por id, las categorías del torneo `tournament_id` que cumplen la regla de `POST /registrations` para este atleta (género, peso, edad y grupo de grado). Es la consulta inversa de `GET /categories/{id}/eligible-athletes`; la usará la inscripción pública. Con la estructura de la Copa Diamante un atleta encaja en una categoría de combate y en una de poomsae (una por modalidad). No mira si el atleta ya está inscrito ni el estado del torneo. Requiere token.
          */
         get: operations["list_eligible_categories"];
         put?: never;
@@ -155,7 +175,7 @@ export interface paths {
         put?: never;
         /**
          * Crear un torneo
-         * @description Crea un torneo en estado `draft` (en preparación: todavía no admite inscripciones). Nace con la estructura de categorías de la Copa Diamante y todas sus categorías ya creadas (ver `GET /tournaments/{id}/category-structure`). Requiere token.
+         * @description Crea un torneo en estado `draft` (en preparación: todavía no admite inscripciones). Nace con la estructura de categorías de la Copa Diamante y todas sus categorías ya creadas (ver `GET /tournaments/{id}/category-structure`), y con 2 áreas de competición: «Área 1» (`#1E88E5`) y «Área 2» (`#43A047`). Requiere token.
          */
         post: operations["create_tournament"];
         delete?: never;
@@ -183,7 +203,7 @@ export interface paths {
         head?: never;
         /**
          * Actualizar un torneo
-         * @description Modifica solo los campos que se envían (nombre, fecha, lugar, fecha límite de inscripción o puntos del ranking). El estado no se cambia acá: ver `open-registration`, `close-registration`, `start` y `finish`. Los puntos del ranking (`points_*`, enteros de 0 a 1000) solo se cambian con el torneo en `draft` (409 en otro estado) y no admiten `null` (422). La fecha límite (`registration_deadline`) solo se puede cambiar en `draft` o `registration_open` (409 en otro estado, incluido `weigh_in`); debe ser futura (422), llevar zona horaria y caer antes del día del torneo, contando el día en UTC (422; con el torneo en `draft` o `registration_open` tampoco se puede mover la fecha del torneo a ese día o antes); `null` la borra, pero solo en `draft` (422 con las inscripciones abiertas). Requiere token.
+         * @description Modifica solo los campos que se envían (nombre, fecha, lugar, fecha límite de inscripción, puntos del ranking u hora estimada de los combates). El estado no se cambia acá: ver `open-registration`, `close-registration`, `start` y `finish`. Los puntos del ranking (`points_*`, enteros de 0 a 1000) solo se cambian con el torneo en `draft` (409 en otro estado) y no admiten `null` (422). La fecha límite (`registration_deadline`) solo se puede cambiar en `draft` o `registration_open` (409 en otro estado, incluido `weigh_in`); debe ser futura (422), llevar zona horaria y caer antes del día del torneo, contando el día en UTC (422; con el torneo en `draft` o `registration_open` tampoco se puede mover la fecha del torneo a ese día o antes); `null` la borra, pero solo en `draft` (422 con las inscripciones abiertas). Con atletas inscritos, la fecha del torneo no puede pasar a otro año (409): la edad de cada atleta se cuenta por el año del torneo. La hora de inicio de los combates (`matches_start_at`, con zona horaria) se cambia hasta iniciar el torneo y `null` la borra; la duración de cada combate (`match_duration_minutes`, de 1 a 60) y el plazo para corregir un combate (`correction_window_minutes`, de 1 a 240), solo en `draft` (409 en otro estado). Requiere token.
          */
         patch: operations["update_tournament"];
         trace?: never;
@@ -197,7 +217,7 @@ export interface paths {
         };
         /**
          * Podios de un torneo
-         * @description Devuelve el podio de cada categoría que no es Festival (también las sin inscritos, con todo `null`), en el orden de `GET /categories`; cada entrada trae `category_id` y `category_name`. Festival no entra al podio (en el evento todos llevan oro) y cada niño suma `points_festival` al ranking. Es público, sin token. Cada medalla es el atleta (id, nombre y club) o `null` mientras no se define: el podio se define al terminar la final. `without_fight` es `true` si el oro es un campeón sin pelea (ver `docs/API.md`). Un torneo en preparación (`draft`) responde 404; antes de empezar (`registration_open`, `weigh_in`) responde 409.
+         * @description Devuelve el podio de cada categoría que no es Festival (también las sin inscritos, con todo `null`), en el orden de `GET /categories`; cada entrada trae `category_id` y `category_name`. Festival no entra al podio (en el evento todos llevan oro) y cada niño suma `points_festival` al ranking. Es público, sin token. Cada medalla es el atleta (id, nombre y club) o `null` mientras no se define: el podio se define al terminar la final. `without_fight` es `true` si el oro es un campeón sin pelea (ver `docs/API.md`). Las categorías de poomsae traen oro, plata y bronce por puntaje, con los mínimos de su grupo de grado si hay un solo inscrito, y `without_fight` siempre `false`. Un torneo en preparación (`draft`) responde 404; antes de empezar (`registration_open`, `weigh_in`) responde 409.
          */
         get: operations["list_tournament_podiums"];
         put?: never;
@@ -217,7 +237,7 @@ export interface paths {
         };
         /**
          * Ranking de clubes de un torneo
-         * @description Devuelve el ranking de clubes, calculado al pedirlo con los puntos del torneo (`points_gold`, `points_silver`, `points_bronze`, `points_without_fight`, `points_festival`). Es público, sin token. Cada oro, plata y bronce suma los puntos de su medalla al club del atleta; solo el único inscrito de una categoría sin llave suma `points_without_fight` y no cuenta como oro; cada niño inscrito en una categoría Festival suma `points_festival`. Sin campeón nadie suma, y las medallas que todavía no se definen no suman: el ranking crece con el torneo y al finalizar queda el definitivo. Solo trae los clubes con algún punto, medalla o niño de Festival, ordenados por `points`, después oros, platas, bronces y nombre del club. Un torneo en preparación (`draft`) responde 404; antes de empezar (`registration_open`, `weigh_in`) responde 409.
+         * @description Devuelve el ranking de clubes, calculado al pedirlo con los puntos del torneo (`points_gold`, `points_silver`, `points_bronze`, `points_without_fight`, `points_festival`). Es público, sin token. Cada oro, plata y bronce suma los puntos de su medalla al club del atleta; solo el único inscrito de una categoría sin llave suma `points_without_fight` y no cuenta como oro; cada niño inscrito en una categoría Festival suma `points_festival`; las medallas de poomsae suman con los mismos puntos y cuentan como oro, plata y bronce. Sin campeón nadie suma, y las medallas que todavía no se definen no suman: el ranking crece con el torneo y al finalizar queda el definitivo. Solo trae los clubes con algún punto, medalla o niño de Festival, ordenados por `points`, después oros, platas, bronces y nombre del club. Un torneo en preparación (`draft`) responde 404; antes de empezar (`registration_open`, `weigh_in`) responde 409.
          */
         get: operations["get_tournament_ranking"];
         put?: never;
@@ -279,7 +299,7 @@ export interface paths {
         put?: never;
         /**
          * Iniciar un torneo
-         * @description Pasa el torneo de `weigh_in` a `in_progress`: se cargan los resultados. Cierra el pesaje: las inscripciones en `pending` pasan a `no_show` (no se presentaron) y las que quedaron en `failed_first` o `second_allowed` pasan a `disqualified`; las demás no cambian. Después sortea las llaves de todas las categorías con 2 o más inscritos, salvo Festival (que no tiene llave), con los descalificados ya marcados: ganan sin pelear (`walkover`) los que los enfrentan. La respuesta suma `not_weighed_in`, los que quedaron en `no_show` con este inicio, ordenados por categoría y nombre. Es irreversible. Requiere token.
+         * @description Pasa el torneo de `weigh_in` a `in_progress`: se cargan los resultados. Cierra el pesaje: las inscripciones en `pending` pasan a `no_show` (no se presentaron) y las que quedaron en `failed_first` o `second_allowed` pasan a `disqualified`; las demás no cambian. Después sortea las llaves de todas las categorías con 2 o más inscritos, salvo Festival (que no tiene llave), con los descalificados ya marcados: ganan sin pelear (`walkover`) los que los enfrentan. Después reparte los combates en la cola de las áreas: cada categoría pelea entera en su área (las sin área se reparten solas, equilibrando la cantidad de combates) y, dentro del área, van por fase de la llave, de la primera ronda a las finales; los pases directos y los combates que ya nacen terminados no entran a la cola. La respuesta suma `not_weighed_in`, los que quedaron en `no_show` con este inicio, ordenados por categoría y nombre. Es irreversible. Requiere token.
          */
         post: operations["start_tournament"];
         delete?: never;
@@ -299,7 +319,7 @@ export interface paths {
         put?: never;
         /**
          * Finalizar un torneo
-         * @description Pasa el torneo de `in_progress` a `finished`: sus resultados quedan como definitivos. Exige que no queden combates por jugar: toda llave terminada, también las de exhibición. Festival no tiene llave y no lo impide. Es irreversible. Requiere token.
+         * @description Pasa el torneo de `in_progress` a `finished`: sus resultados quedan como definitivos. Exige que no queden combates por jugar: toda llave terminada, también las de exhibición. Festival no tiene llave y no lo impide. También exige a cada competidor de poomsae el puntaje o la marca de ausente (409 «Faltan puntajes de poomsae en: …»). Es irreversible. Requiere token.
          */
         post: operations["finish_tournament"];
         delete?: never;
@@ -317,7 +337,7 @@ export interface paths {
         };
         /**
          * Listar categorías
-         * @description Devuelve las categorías en el orden en que se crearon. Filtros opcionales, combinables entre sí: `tournament_id` (solo las de ese torneo), `grade_group_id` (solo las de ese grupo de grado), `gender` (`male` o `female`) y `has_registrants` (`true`: con al menos un inscrito; `false`: sin ninguno). Es público, pero sin token no incluye las categorías de torneos en preparación (`draft`), y el filtro `has_registrants` solo se acepta junto con un `tournament_id` cuyo torneo ya cerró las inscripciones (`weigh_in`, `in_progress` o `finished`); en otro caso responde 403. Con token no hay estas restricciones.
+         * @description Devuelve las categorías en el orden en que se crearon. Filtros opcionales, combinables entre sí: `tournament_id` (solo las de ese torneo), `grade_group_id` (solo las de ese grupo de grado), `gender` (`male` o `female`), `discipline` (`sparring` o `poomsae`) y `has_registrants` (`true`: con al menos un inscrito; `false`: sin ninguno). Es público, pero sin token no incluye las categorías de torneos en preparación (`draft`), y el filtro `has_registrants` solo se acepta junto con un `tournament_id` cuyo torneo ya cerró las inscripciones (`weigh_in`, `in_progress` o `finished`); en otro caso responde 403. Con token no hay estas restricciones.
          */
         get: operations["list_categories"];
         put?: never;
@@ -421,13 +441,13 @@ export interface paths {
         };
         /**
          * Listar inscripciones
-         * @description Devuelve las inscripciones con los datos del atleta y de la categoría, en el orden en que se hicieron. Con `category_id` devuelve solo las de esa categoría y con `tournament_id` solo las de ese torneo; si se envían ambos, se aplican los dos filtros. Incluye fecha de nacimiento y peso de los atletas, por eso requiere token.
+         * @description Devuelve las inscripciones con los datos del atleta y de la categoría, en el orden en que se hicieron. Con `category_id` devuelve solo las de esa categoría y con `tournament_id` solo las de ese torneo; si se envían ambos, se aplican los dos filtros. Incluye fecha de nacimiento y peso de los atletas, por eso requiere token con el rol de pesaje (`weigh_in`) o admin.
          */
         get: operations["list_registrations"];
         put?: never;
         /**
          * Inscribir un atleta en una categoría
-         * @description Reglas: el torneo debe estar en `registration_open` (409); el género del atleta debe coincidir con el de la categoría (422); su peso debe estar dentro de `min_weight`/`max_weight` si la categoría los define (422); su edad (año del torneo menos año de nacimiento) debe estar entre `min_age` y `max_age` y, si la categoría tiene grupo de grado, su grado debe pertenecer al grupo (422); no puede inscribirse dos veces en la misma categoría (409) ni en más de una categoría del mismo torneo (409). Requiere token.
+         * @description Reglas: el torneo debe estar en `registration_open` o `weigh_in` (409); el género del atleta debe coincidir con el de la categoría (422); su peso debe estar dentro de `min_weight`/`max_weight` si la categoría los define (422); su edad (año del torneo menos año de nacimiento) debe estar entre `min_age` y `max_age` y, si la categoría tiene grupo de grado, su grado debe pertenecer al grupo (422); no puede inscribirse dos veces en la misma categoría (409) ni en otra categoría de la misma modalidad del torneo (409). Requiere token.
          */
         post: operations["create_registration"];
         delete?: never;
@@ -448,12 +468,16 @@ export interface paths {
         post?: never;
         /**
          * Retirar a un atleta de una categoría
-         * @description Borra la inscripción. Solo mientras el torneo está en `registration_open`; en otro estado responde 409. Requiere token.
+         * @description Borra la inscripción, con pesaje cargado o sin él. Solo mientras el torneo está en `registration_open` o `weigh_in`; en otro estado responde 409. Requiere token.
          */
         delete: operations["delete_registration"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Cambiar una inscripción de categoría
+         * @description Pasa la inscripción a otra categoría del mismo torneo (422 si es de otro, o si es de otra modalidad) donde el atleta encaje (422). Solo con el torneo en `registration_open` o `weigh_in` (409 en otro estado). El pesaje vuelve a `pending` y se borran los pesos (en Festival y poomsae, `not_required`); con la misma categoría no cambia nada. Requiere token de admin.
+         */
+        patch: operations["update_registration_category"];
         trace?: never;
     };
     "/api/v1/registrations/{registration_id}/weigh-in": {
@@ -467,12 +491,12 @@ export interface paths {
         put?: never;
         /**
          * Cargar el peso de un atleta
-         * @description Con la inscripción en `pending` guarda el primer peso (un decimal como máximo, 422 si no); si entra en la categoría pasa a `cleared` y si no, a `failed_first` (queda esperando la decisión del admin). Con la inscripción en `second_allowed` guarda el segundo peso; si entra pasa a `cleared` y si no, a `disqualified`. Que el atleta no entre no es un error: responde 200 y el estado lo dice. Solo con el torneo en `weigh_in`; en otro estado de la inscripción, o en Festival (no se pesa), responde 409. Requiere token.
+         * @description Con la inscripción en `pending` guarda el primer peso (un decimal como máximo, 422 si no); si entra en la categoría pasa a `cleared` y si no, a `failed_first` (queda esperando la decisión del pesaje). Con la inscripción en `second_allowed` guarda el segundo peso; si entra pasa a `cleared` y si no, a `disqualified`. Que el atleta no entre no es un error: responde 200 y el estado lo dice. Solo con el torneo en `weigh_in`; en otro estado de la inscripción, o en Festival o poomsae (no se pesan), responde 409. Requiere token con el rol de pesaje (`weigh_in`) o admin.
          */
         post: operations["record_weigh_in"];
         /**
          * Borrar el pesaje de un atleta
-         * @description Para corregir un error de carga: vuelve la inscripción a `pending` y borra los dos pesos. Sobre una inscripción ya en `pending` no cambia nada. Solo con el torneo en `weigh_in`; en Festival responde 409. Requiere token.
+         * @description Para corregir un error de carga: vuelve la inscripción a `pending` y borra los dos pesos. Sobre una inscripción ya en `pending` no cambia nada. Solo con el torneo en `weigh_in`; en Festival o poomsae responde 409. Requiere token con el rol de pesaje (`weigh_in`) o admin.
          */
         delete: operations["clear_weigh_in"];
         options?: never;
@@ -491,7 +515,7 @@ export interface paths {
         put?: never;
         /**
          * Habilitar el segundo pesaje
-         * @description Pasa la inscripción de `failed_first` a `second_allowed`, para que se pueda cargar un segundo peso. Solo con el torneo en `weigh_in`; desde cualquier otro estado de la inscripción, o en Festival, responde 409. Requiere token.
+         * @description Pasa la inscripción de `failed_first` a `second_allowed`, para que se pueda cargar un segundo peso. Solo con el torneo en `weigh_in`; desde cualquier otro estado de la inscripción, o en Festival o poomsae, responde 409. Requiere token con el rol de pesaje (`weigh_in`) o admin.
          */
         post: operations["allow_second_weigh_in"];
         delete?: never;
@@ -511,7 +535,7 @@ export interface paths {
         put?: never;
         /**
          * Descalificar a un atleta por peso
-         * @description Pasa la inscripción de `failed_first` a `disqualified`. Solo con el torneo en `weigh_in`; desde cualquier otro estado de la inscripción, o en Festival, responde 409. Requiere token.
+         * @description Pasa la inscripción de `failed_first` a `disqualified`. Solo con el torneo en `weigh_in`; desde cualquier otro estado de la inscripción, o en Festival o poomsae, responde 409. Requiere token con el rol de pesaje (`weigh_in`) o admin.
          */
         post: operations["disqualify_for_weight"];
         delete?: never;
@@ -575,7 +599,7 @@ export interface paths {
         put?: never;
         /**
          * Armar una llave de exhibición
-         * @description Sortea una llave de exhibición (sin categoría) con los atletas enviados, igual que las demás: separa clubes y da pases directos. Se envían 2 o más `athlete_ids` sin repetir (422 si no) y, si se quiere, un `name`; sin él, la llave es «Exhibición N». Todos tienen que ser campeones sin pelea del torneo (ver `exhibition-candidates`); si alguno no lo es, responde 422 con sus nombres. Un atleta puede estar en varias llaves. Se gana con 2 rounds y los combates se cargan con `POST /matches/{id}/rounds`. No suma al podio ni al ranking. Solo con el torneo en curso. Requiere token.
+         * @description Sortea una llave de exhibición (sin categoría) con los atletas enviados, igual que las demás: separa clubes y da pases directos. Se envían 2 o más `athlete_ids` sin repetir (422 si no) y, si se quiere, un `name`; sin él, la llave es «Exhibición N». Todos tienen que ser campeones sin pelea del torneo (ver `exhibition-candidates`); si alguno no lo es, responde 422 con sus nombres. Un atleta puede estar en varias llaves. Se gana con 2 rounds y los combates se cargan con `POST /matches/{id}/rounds`. No suma al podio ni al ranking. `area_id` (opcional) es el área a cuya cola van, al final y por ronda, sus combates (422 si no existe o es de otro torneo); sin él van al final del área con menos carga. Los pases directos no entran a la cola. Solo con el torneo en curso. Requiere token.
          */
         post: operations["create_exhibition_bracket"];
         delete?: never;
@@ -600,7 +624,7 @@ export interface paths {
         post?: never;
         /**
          * Borrar una llave de exhibición
-         * @description Borra la llave y sus combates, solo con el torneo en curso y mientras ningún combate tenga rounds cargados (409). Requiere token.
+         * @description Borra la llave y sus combates (que salen de la cola de su área), solo con el torneo en curso y mientras ningún combate tenga rounds cargados (409). Requiere token.
          */
         delete: operations["delete_exhibition_bracket"];
         options?: never;
@@ -639,7 +663,7 @@ export interface paths {
         put?: never;
         /**
          * Cargar el resultado de un round
-         * @description Solo se pueden cargar resultados con el torneo en curso (409). Se envía el número del round y los puntos de cada lado. El número tiene que ser el siguiente al último guardado (1, 2, 3…); si no lo es, responde 409 y no guarda nada: así un reenvío (por ejemplo, porque la respuesta anterior se perdió) no queda guardado como el round siguiente. Gana el round el lado con más puntos; un round no puede terminar en empate (422). Cuando un atleta llega a `rounds_to_win` rounds ganados, el combate pasa a `finished` y su ganador avanza a la siguiente ronda. Requiere token.
+         * @description Solo se pueden cargar resultados con el torneo en curso (409). Se envía el número del round y los puntos de cada lado. El número tiene que ser el siguiente al último guardado (1, 2, 3…); si no lo es, responde 409 y no guarda nada: así un reenvío (por ejemplo, porque la respuesta anterior se perdió) no queda guardado como el round siguiente. Gana el round el lado con más puntos; un round no puede terminar en empate (422). Cuando un atleta llega a `rounds_to_win` rounds ganados, el combate pasa a `finished` con `win_method` `points` y su ganador avanza a la siguiente ronda. Guarda quién cargó el round. Requiere token con el rol de mesa de control (`control_table`) o admin.
          */
         post: operations["create_round_score"];
         delete?: never;
@@ -658,15 +682,732 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Registrar que un atleta no se presenta a su combate
-         * @description Para cuando un atleta no se presenta (o se retira) antes de pelear. Solo con el torneo en curso, y con el combate pendiente, con sus dos atletas definidos y sin rounds cargados (409). Se envía el `athlete_id` del que no se presenta; si no es uno de los dos lados del combate, responde 422. El combate pasa a `walkover`, gana el otro atleta y avanza a la siguiente ronda; `forfeited_athlete_id` dice quién no se presentó. Funciona también en las llaves de exhibición. En los podios, quien se retira en la final conserva la plata y quien se retira en una semifinal no lleva bronce. Para corregir un error, `DELETE` en la misma ruta. Requiere token.
+         * Registrar el retiro, el abandono o la descalificación de un atleta
+         * @description Para cuando un atleta no se presenta, se lesiona o abandona (`win_method` `withdrawal`, el valor por defecto) o lo descalifica la mesa (`disqualification`; solo pierde ese combate, su inscripción y su pesaje no cambian). Solo con el torneo en curso, y con el combate pendiente y con sus dos atletas definidos (409); puede tener rounds cargados. Se envía el `athlete_id` del que se va; si no es uno de los dos lados del combate, responde 422. Sin rounds el combate pasa a `walkover`; con rounds cargados, a `finished` (perdió peleando) y los rounds quedan. Gana el otro atleta y avanza a la siguiente ronda; `forfeited_athlete_id` dice quién se fue. Funciona también en las llaves de exhibición. En los podios, quien se retira sin rounds en la final conserva la plata; en una semifinal lleva el bronce solo si nadie perdió peleando una semifinal (o la plata, si se retiró ante el campeón y la final fue un walkover automático); antes de la semifinal no lleva medalla. Un abandono con rounds cuenta como perdido peleando. Guarda quién lo registró, sin devolverlo. Para corregir un error, `DELETE` en la misma ruta. Requiere token con el rol de mesa de control (`control_table`) o admin.
          */
         post: operations["forfeit_match"];
         /**
          * Deshacer el retiro de un atleta
-         * @description Deshace un retiro registrado por error. Solo con el torneo en curso, y si el combate es un `walkover` por retiro (con `forfeited_athlete_id`); un `walkover` automático no se deshace (409). El combate vuelve a `pending`, sin ganador, y el ganador sale de la siguiente ronda. Si el combate siguiente ya se resolvió o tiene rounds cargados, responde 409 y no cambia nada. Requiere token.
+         * @description Deshace un retiro, abandono o descalificación registrado por error. Solo con el torneo en curso, y si el combate tiene un `forfeited_athlete_id` (`walkover` por retiro o `finished` por abandono con rounds); un `walkover` automático no se deshace (409). El combate vuelve a `pending`, sin ganador ni `win_method` y con los rounds que tenía, y el ganador sale de la siguiente ronda. Si los rounds cargados ya le dan `rounds_to_win` a un lado (pasa tras una corrección por retiro con el ganador ganando por puntos), responde 409: no hay retiro que deshacer. Si el combate siguiente ya se resolvió o tiene rounds cargados, responde 409 y no cambia nada. Requiere token con el rol de mesa de control (`control_table`) o admin.
          */
         delete: operations["undo_forfeit"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/matches/{match_id}/corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Leer la bitácora de correcciones de un combate
+         * @description Las correcciones del combate, de la más vieja a la más nueva: quién corrigió, cuándo (UTC) y el resultado de justo antes de cada una (`previous`). Solo el admin. Requiere token.
+         */
+        get: operations["list_match_corrections"];
+        put?: never;
+        /**
+         * Corregir el resultado de un combate ya cargado
+         * @description Solo el admin. Reemplaza el resultado entero del combate (rounds, motivo y ganador) y anota en la bitácora quién, cuándo y el resultado de justo antes. Con `win_method` `points` (por defecto) el ganador sale de los rounds: ninguno puede empatar, el último es el que le da `rounds_to_win` a un lado y no antes, y un `winner_id` distinto al que sale es 422. Un `winner_id` que no es uno de los dos lados también es 422. Con `withdrawal` o `disqualification`, `winner_id` es obligatorio y los rounds pueden ser menos o ninguno (422 si ya le dan `rounds_to_win` al otro lado). Se corrige un combate `finished` o un `walkover` con `forfeited_athlete_id`; un pase directo, un `walkover` automático, un `no_contest` o un combate pendiente responden 409. Solo con el torneo en curso (`finish` cierra las correcciones) y hasta `correction_window_minutes` después de cargado el resultado (`finished_at`, que no cambia con la corrección); pasado el plazo, 409. Si cambia el ganador, el nuevo ocupa su lugar en el combate siguiente (con la inspección de ese lado en `false`) mientras ese combate no se haya peleado: si ya tiene rounds o no está pendiente, 409 y no cambia nada. El podio y el ranking se recalculan solos. Requiere token.
+         */
+        post: operations["create_match_correction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/matches/{match_id}/call": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Llamar un combate a la mesa de inspección
+         * @description Pasa el combate de `phase` `pending` a `called`: los atletas van a la mesa de inspección, que es una sola para todas las áreas, y se pueden llamar varios combates a la vez. Solo con el torneo en curso, y con el combate pendiente, con sus dos atletas definidos y sin rounds cargados; si ya fue llamado, tiene rounds, terminó o le falta un atleta, responde 409. Requiere token con el rol de mesa de control (`control_table`) o admin.
+         */
+        post: operations["call_match_to_inspection"];
+        /**
+         * Deshacer el llamado de un combate
+         * @description Deshace un llamado (o una inspección) hecho por error: el combate vuelve a `phase` `pending` y las dos marcas de inspección a `false`. Solo con el torneo en curso, y mientras el combate no tenga rounds cargados ni haya terminado; si no fue llamado, responde 409. Requiere token con el rol de mesa de control (`control_table`) o admin.
+         */
+        delete: operations["undo_match_call"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/matches/{match_id}/inspection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Marcar la inspección de los lados de un combate
+         * @description Marca o desmarca como inspeccionado al lado rojo y al azul (`red_inspected`, `blue_inspected`); lo que no se envía no cambia. Cuando los dos lados están inspeccionados el combate pasa solo a `phase` `ready` (nadie lo marca a mano); si se desmarca uno, vuelve a `called`. Solo con el torneo en curso, y con el combate llamado (`called` o `ready`) y sin rounds cargados; si no, responde 409. Requiere token con el rol de inspector (`inspector`) o admin.
+         */
+        put: operations["set_match_inspection"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tournaments/{tournament_id}/areas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar las áreas de un torneo
+         * @description Devuelve las áreas de competición del torneo, ordenadas por `id`. Un torneo nuevo nace con «Área 1» y «Área 2». Es público, pero con el torneo en preparación (`draft`) sin token responde 404.
+         */
+        get: operations["list_areas"];
+        put?: never;
+        /**
+         * Crear un área
+         * @description Agrega un área de competición con su `name` (hasta 60 caracteres, único en el torneo) y su `color` (`#RRGGBB`). Se puede en cualquier estado del torneo. Una área nueva empieza con la cola vacía: no recibe combates sola. Requiere token.
+         */
+        post: operations["create_area"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/areas/{area_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Borrar un área
+         * @description Borra el área. Cada categoría (o llave de exhibición) con combates pendientes en ella pasa entera, en el mismo orden, al final del área con menos carga (empate: la de menor `id`), conservando la fase y las marcas de inspección de sus combates; un combate llamado o listo sigue llamado o listo. Los combates terminados quedan sin área. Las categorías que tenían esta área quedan sin área (antes de iniciar, se reparten al iniciar). 409 si es la única área del torneo o si tiene un combate en combate (con rounds cargados y sin terminar). Se puede en cualquier estado del torneo. Requiere token.
+         */
+        delete: operations["delete_area"];
+        options?: never;
+        head?: never;
+        /**
+         * Editar un área
+         * @description Cambia el `name` o el `color` del área; lo que no se envía no cambia, y ninguno admite `null` (422). El nombre no puede repetirse en el torneo. Se puede en cualquier estado del torneo. Requiere token.
+         */
+        patch: operations["update_area"];
+        trace?: never;
+    };
+    "/api/v1/tournaments/{tournament_id}/category-areas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Asignar el área de muchas categorías
+         * @description Asigna `area_id` (o `null`: sin área) a varias categorías de una vez. Se eligen con `category_ids` (sueltas) o con `age_division_id`, `gender` y/o `discipline`, que se combinan con «y»; no se puede mezclar `category_ids` con un filtro ni enviar ninguno de los dos (422). Un id inexistente o de otro torneo también es 422, y entonces no cambia nada. Responde con las categorías que cambiaron (las que ya tenían esa área no). Con el torneo en curso, los combates pendientes de cada categoría que cambió pasan al final de la cola de la nueva área, en el mismo orden; los que ya están en combate o terminaron se quedan donde están. Antes de iniciar, las categorías sin área se reparten solas al iniciar. Se puede en cualquier estado del torneo. Requiere token.
+         */
+        put: operations["assign_areas_to_categories"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/areas/{area_id}/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cola de un área
+         * @description Devuelve todos los combates del área, los terminados también, por `queue_position`. Cada uno trae su llave, los clubes y el área, y su fase (`phase`). Es público, pero con el torneo en preparación (`draft`) sin token responde 404.
+         */
+        get: operations["get_area_queue"];
+        /**
+         * Reordenar la cola de un área
+         * @description Reemplaza de una vez el orden de los combates pendientes del área (sin rounds cargados). `match_ids` tiene que ser exactamente esos pendientes, sin repetir (422 si falta uno, sobra uno, es de otra área, está terminado o en combate, o se repite; no cambia nada). Los combates que no son pendientes conservan su número y los pendientes ocupan los demás en el orden enviado. Responde con la cola nueva. Solo con el torneo en curso. Requiere token.
+         */
+        put: operations["reorder_area_queue"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/matches/{match_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mover un combate a otra área
+         * @description Pasa un combate pendiente (sin rounds cargados) al final de la cola del área `area_id`, que tiene que ser del mismo torneo (422 si no). Si es la misma área en la que está, pasa al final de ella. Conserva su fase y las marcas de inspección. No se elige la posición: para ubicarlo, reordenar después con `PUT /areas/{id}/queue`. 409 si está en combate, terminó o no entró a la cola (pase directo). Solo con el torneo en curso. Requiere token.
+         */
+        post: operations["move_match_to_area"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tournaments/{tournament_id}/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pantalla en vivo: foto de las áreas
+         * @description Todo lo que muestra la pantalla pública, en una respuesta: cada área con su color, su combate en curso (el que ya tiene rounds cargados, con `round_scores`) y la cola de combates pendientes en orden, con la fase y la hora estimada de cada uno. No hay marcador en vivo: la mesa carga cada round al terminarlo. Es público, sin token. Para recibir los cambios al momento usar `GET /tournaments/{id}/live/stream`; esta foto sirve para empezar y como respaldo: si se pide con el `ETag` de la respuesta anterior en `If-None-Match` y nada cambió, responde 304 sin cuerpo (el navegador lo hace solo con `fetch(url, {cache: 'no-cache'})`). Los podios están en `GET /tournaments/{id}/podiums`. Un torneo en preparación (`draft`) sin token responde 404.
+         */
+        get: operations["get_live_board"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tournaments/{tournament_id}/live/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pantalla en vivo: cambios al momento (SSE)
+         * @description Stream de Server-Sent Events (`text/event-stream`) para la pantalla pública; en el navegador, `new EventSource(url)`. Es público, sin token. Eventos (en `data`, JSON):
+         *
+         *     - `snapshot`: la foto completa, igual a `GET /tournaments/{id}/live`. Llega primero, y otra vez si cambian las áreas o el estado del torneo, o si el cliente quedó muy atrás: reemplaza todo lo que se muestra.
+         *     - `area`: un área entera (como cada elemento de `areas`) cuando cambia su combate en curso o su cola; reemplaza al área con ese `id`.
+         *
+         *     Cada 15 segundos sin cambios llega un comentario `: ping` (ignorarlo). El servidor cierra el stream a los 30 minutos y ante un corte de red o un reinicio; `EventSource` reconecta solo (a los 3 s) y vuelve a recibir `snapshot`, así que no se pierde nada. Un torneo en preparación (`draft`) sin token responde 404.
+         */
+        get: operations["stream_live_board"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tournaments/{tournament_id}/athletes/{athlete_id}/matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mis combates: los de un atleta
+         * @description Los combates del atleta en el torneo (de categoría y de exhibición) con su área, su número en la cola, su hora estimada, su fase y su resultado, por área y número. Un combate aparece cuando el atleta ya está en él (el de la ronda siguiente, cuando llega). Los pases directos no aparecen; los `walkover`, sí. Es público, sin token, y solo trae el nombre completo y el club de los atletas. Antes de iniciar el torneo la lista está vacía. Un torneo en preparación (`draft`) sin token responde 404.
+         */
+        get: operations["list_athlete_matches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tournaments/{tournament_id}/clubs/{club_id}/matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mis combates: los de un club
+         * @description Los combates de todos los atletas del club en el torneo, con lo mismo que `GET /tournaments/{id}/athletes/{athlete_id}/matches`; un combate entre dos atletas del club aparece una vez. Es público, sin token. Antes de iniciar el torneo la lista está vacía. Un torneo en preparación (`draft`) sin token responde 404.
+         */
+        get: operations["list_club_matches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team-users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar los usuarios del equipo
+         * @description Todos los usuarios del equipo, también los desactivados, por id. El administrador del servidor no figura: no tiene fila.
+         */
+        get: operations["list_team_users"];
+        put?: never;
+        /**
+         * Crear un usuario del equipo
+         * @description Crea un usuario con uno o más roles y su contraseña (se guarda con hash y nunca se devuelve). Inicia sesión con `POST /auth/login`. Los usuarios son del sistema, no de un torneo.
+         */
+        post: operations["create_team_user"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team-users/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Editar un usuario del equipo
+         * @description Cambia la contraseña, los roles (reemplazan la lista entera) o `is_active`; lo que no se envía no cambia. No se borran usuarios: se desactivan, y su token deja de servir en el siguiente request.
+         */
+        patch: operations["update_team_user"];
+        trace?: never;
+    };
+    "/api/v1/tournaments/{tournament_id}/awards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Premiación: el lugar de cada competidor
+         * @description Una fila por inscripción de cada categoría, ordenadas por categoría (como `GET /categories`) y por lugar; los que todavía no tienen lugar, al final. `place_min` y `place_max` son el lugar o el rango en que quedó al ser eliminado (1, 2, 3, 4, 5–8, 9–16…); son nulos mientras sigue compitiendo, si quedó descalificado en el pesaje y en Festival. Los lugares 1 a 3 son los del podio. Las llaves de exhibición no aparecen. En poomsae, `place_min` y `place_max` son iguales: el lugar de su medalla si la lleva y, si no, el de la clasificación; sin puntaje, nulos. Trae si ya se entregó lo suyo (`award_delivered`, con la hora en UTC y quién lo marcó), pero no qué se entrega: lo decide la persona. Nunca trae CI, fecha de nacimiento ni peso. Solo con el torneo en curso o finalizado. Requiere token con el rol de premiación (`awards`) o admin.
+         */
+        get: operations["list_awards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/registrations/{registration_id}/award": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Marcar que recibió su premio
+         * @description Marca como entregado lo que le tocaba al competidor (medalla o certificado), con la hora del servidor y el usuario que lo marcó. Repetirlo no cambia nada. 409 si todavía no tiene lugar (sigue compitiendo, quedó descalificado en el pesaje o es de poomsae y no tiene puntaje), salvo en Festival, donde todos reciben; y 409 si el torneo no está en curso ni finalizado. Requiere token con el rol de premiación (`awards`) o admin.
+         */
+        put: operations["mark_award_delivered"];
+        post?: never;
+        /**
+         * Desmarcar la entrega de un premio
+         * @description Vuelve a no entregado (un error de la mesa): borra la hora y quién lo marcó. Solo con el torneo en curso o finalizado. Requiere token con el rol de premiación (`awards`) o admin.
+         */
+        delete: operations["unmark_award_delivered"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/categories/{category_id}/scoresheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Datos para el acta de una categoría
+         * @description Lo que el frontend imprime en el acta: torneo (nombre, fecha y lugar), categoría, área, cada combate por ronda y posición con sus dos lados (nombre y club), rounds con puntos, ganador, motivo de la victoria, atleta que se retiró y hora de fin, y al final el lugar de cada inscrito, como en la premiación. Sin llave (un solo inscrito o Festival) trae `matches` vacío. De una categoría de poomsae responde 422: el acta es de combates. Nunca trae CI, fecha de nacimiento ni peso. 409 si el torneo no empezó. Requiere token con el rol de mesa de control (`control_table`), de premiación (`awards`) o admin.
+         */
+        get: operations["get_scoresheet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ver mi cuenta
+         * @description Devuelve la cuenta del ID token de Firebase (`Authorization: Bearer <idToken>`). La cuenta se crea en el primer request (primer login) y `email` y `name` se actualizan desde el token. El correo tiene que estar verificado en Firebase (403). Con la cuenta desactivada por el admin responde 401.
+         */
+        get: operations["read_my_account"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/athletes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar mis atletas
+         * @description Solo los atletas de la cuenta, ordenados por nombre, con CI, fecha de nacimiento y peso (son suyos).
+         */
+        get: operations["list_my_athletes"];
+        put?: never;
+        /**
+         * Crear un atleta de mi cuenta
+         * @description Igual que `POST /athletes`, pero el atleta queda en la cuenta. El club tiene que ser uno de la lista (`GET /clubs`): si el suyo falta, lo crea el admin. Una cuenta puede tener hasta 200 atletas (422 al pasarlo). Si el CI ya existe, responde 409 con el mensaje para pedirle al organizador que lo vincule a la cuenta: nunca se vincula solo con el CI. `similar_athlete_ids` avisa de atletas con el mismo nombre y fecha de nacimiento; es solo un aviso y no da acceso a esos atletas.
+         */
+        post: operations["create_my_athlete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/athletes/{athlete_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener un atleta de mi cuenta
+         * @description Un atleta de la cuenta. Si no existe o es de otra cuenta o de ninguna, responde 404, sin revelar que existe.
+         */
+        get: operations["read_my_athlete"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Actualizar un atleta de mi cuenta
+         * @description La misma regla que `PATCH /athletes/{id}`: solo cambian los campos enviados. Un CI repetido responde 409 con el mensaje para pedírselo al organizador. Si el cambio de género, peso, grado o fecha de nacimiento lo saca de una categoría con inscripciones abiertas, hay que confirmar con `confirm_withdrawal=true` y su inscripción pasa sola a la categoría de la misma modalidad donde ahora encaja (`moved_registrations`) o, si no encaja en ninguna, se la retira (`withdrawn_category_ids`); sin la confirmación, 409 con las categorías; con el torneo en pesaje o en curso, 409 sin remedio para la cuenta: esa corrección la hace el admin; en uno finalizado la inscripción no se toca. `similar_athlete_ids` avisa de atletas parecidos.
+         */
+        patch: operations["update_my_athlete"];
+        trace?: never;
+    };
+    "/api/v1/account/athletes/{athlete_id}/eligible-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar las categorías en las que encaja un atleta de mi cuenta
+         * @description Como `GET /athletes/{id}/eligible-categories`, para los atletas de la cuenta: las categorías del torneo `tournament_id` que cumplen la regla de inscripción (de combate y de poomsae, una por modalidad). Sirve para elegir en qué inscribirlo.
+         */
+        get: operations["list_my_athlete_eligible_categories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar las inscripciones de mis atletas
+         * @description Las inscripciones de los atletas de la cuenta, en el orden en que se hicieron, con la forma de `GET /registrations` (pesos incluidos: son suyos). Con `tournament_id` solo las de ese torneo.
+         */
+        get: operations["list_my_registrations"];
+        put?: never;
+        /**
+         * Inscribir a un atleta de mi cuenta en una categoría
+         * @description Las mismas reglas que `POST /registrations`: el torneo debe estar en `registration_open` (409), el atleta debe encajar en la categoría (422) y no puede estar inscrito dos veces en ella ni en otra categoría de la misma modalidad del torneo (409). Queda inscrito al enviar, sin aprobación; las categorías donde encaja salen de `GET /account/athletes/{id}/eligible-categories`. Un atleta que no es de la cuenta responde 404.
+         */
+        post: operations["create_my_registration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/registrations/{registration_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Retirar a un atleta de mi cuenta de una categoría
+         * @description Borra la inscripción de un atleta de la cuenta, aunque la haya hecho el organizador, solo mientras el torneo está en `registration_open`; desde el pesaje retira solo el admin (409). Una inscripción ajena o inexistente responde 404.
+         */
+        delete: operations["delete_my_registration"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar las cuentas
+         * @description Las cuentas de Firebase ordenadas por correo. Con `q` solo las que contienen ese texto en el correo o en el nombre, sin distinguir mayúsculas ni tildes. Sirve para elegir a qué cuenta vincular un atleta. Requiere token de admin.
+         */
+        get: operations["list_accounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{account_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Desactivar o reactivar una cuenta
+         * @description Con `is_active` en `false` la cuenta da 401 desde su próximo request; con `true` se reactiva. No se borran cuentas. Requiere token de admin.
+         */
+        patch: operations["update_account"];
+        trace?: never;
+    };
+    "/api/v1/athletes/{athlete_id}/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Vincular un atleta a una cuenta
+         * @description El admin deja el atleta en la cuenta `account_id`; si ya tenía otra, pasa a esta. Es la salida cuando una cuenta no puede crear un atleta porque su CI ya existe: la cuenta nunca lo reclama sola. Requiere token de admin.
+         */
+        put: operations["link_athlete_to_account"];
+        post?: never;
+        /**
+         * Desvincular un atleta de su cuenta
+         * @description Deja al atleta sin cuenta; sus inscripciones no cambian. Requiere token de admin.
+         */
+        delete: operations["unlink_athlete_from_account"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tournaments/{tournament_id}/outbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ver la bandeja de correos de un torneo
+         * @description Los correos de cierre de inscripciones del torneo (uno por cuenta con atletas inscritos y la copia del organizador), por id, con destinatario, asunto, cuerpo, estado (`pending`, `sent`, `failed`, `held`), intentos, `sent_at` y `last_error`. Sin la clave de Brevo en el servidor quedan `held`, sin enviarse. Solo admin.
+         */
+        get: operations["list_outbox"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tournaments/{tournament_id}/outbox/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reintentar los correos retenidos o fallidos
+         * @description Vuelve a `pending` (con `attempts` en 0 y sin `last_error`) los correos `held` y `failed` del torneo; el vigilante los envía en su vuelta siguiente (como mucho un minuto). Los `sent` no cambian. Responde con la bandeja completa. Solo admin.
+         */
+        post: operations["retry_outbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/registrations/{registration_id}/poomsae-score": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Cargar el puntaje de poomsae de un competidor
+         * @description Carga el puntaje final (de 0 a 10, hasta 4 decimales) de una inscripción de poomsae, una sola vez y solo con el torneo en curso. Rol mesa de control o admin. Un puntaje igual al de otro competidor de la categoría es 422: la mesa carga el que salió del desempate. Reenviar el mismo puntaje responde 200 con lo ya cargado, sin cambiar nada (un reintento de la mesa es seguro). Si el competidor ya tiene otro puntaje, 409: lo corrige el admin con `POST .../poomsae-score/corrections`. Requiere token.
+         */
+        put: operations["record_score"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/registrations/{registration_id}/poomsae-absence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Marcar a un competidor de poomsae como ausente
+         * @description Marca que el competidor no se presentó (`no_show`) o se retiró (`withdrawn`), para que `finish` no espere su puntaje. Rol mesa de control o admin, solo con el torneo en curso. Marcar de nuevo cambia el motivo. Si ya tiene puntaje, 409: el admin lo corrige a nulo primero. Un ausente no recibe puntaje (409), queda al final de la clasificación sin lugar ni medalla, y se le quita la marca con `DELETE`. Una inscripción de combate responde 422. Requiere token.
+         */
+        put: operations["mark_absence"];
+        post?: never;
+        /**
+         * Quitar la marca de ausente de un competidor de poomsae
+         * @description Vuelve a competir al competidor marcado ausente: se le puede cargar puntaje. Rol mesa de control o admin, solo con el torneo en curso. Sin marca también responde 204: un reintento no falla. Una inscripción de combate responde 422. Requiere token.
+         */
+        delete: operations["clear_absence"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/registrations/{registration_id}/poomsae-score/corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Leer la bitácora de correcciones de un puntaje de poomsae
+         * @description Las correcciones de la inscripción, de la más vieja a la más nueva: quién, cuándo (UTC) y el puntaje de justo antes. Sigue aunque el puntaje se haya borrado. Solo el admin. Requiere token.
+         */
+        get: operations["list_poomsae_score_corrections"];
+        put?: never;
+        /**
+         * Corregir el puntaje de poomsae de un competidor
+         * @description Solo el admin. Reemplaza el puntaje y anota en la bitácora quién, cuándo y el puntaje de justo antes. `score` `null` lo borra (lo cargado al competidor equivocado; responde 204 sin cuerpo) y la mesa lo puede volver a cargar. Solo con el torneo en curso y hasta `correction_window_minutes` después de la carga original (`recorded_at`); pasado el plazo, 409. Un puntaje igual al de otro competidor de la categoría es 422. Requiere token.
+         */
+        post: operations["create_poomsae_score_correction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/categories/{category_id}/poomsae-ranking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Clasificación de una categoría de poomsae
+         * @description Los competidores por puntaje, de mayor a menor, con su lugar; al final los que no tienen puntaje, por nombre. Solo datos públicos: nombre y club (nunca CI, fecha de nacimiento ni peso). Se recalcula al leer. Misma visibilidad que `GET /categories/{id}/registrants`: sin token, con las inscripciones abiertas responde 403 y con el torneo en preparación (`draft`), 404. Una categoría de combate responde 422.
+         */
+        get: operations["get_poomsae_ranking"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/alerts/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mandar una alerta de prueba
+         * @description Manda un aviso al canal de alertas de quien mantiene el servidor, para comprobar que llega. No toca ningún torneo. Solo admin.
+         */
+        post: operations["send_test_alert"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -696,6 +1437,37 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccountRead */
+        AccountRead: {
+            /**
+             * Id
+             * @description Identificador de la cuenta.
+             */
+            id: number;
+            /**
+             * Email
+             * @description Correo de la cuenta, tal como lo da Firebase.
+             */
+            email: string;
+            /**
+             * Name
+             * @description Nombre que dio la cuenta en Firebase. `null` si no dio ninguno.
+             */
+            name: string | null;
+            /**
+             * Is Active
+             * @description `false` si el admin la desactivó (no se borran cuentas).
+             */
+            is_active: boolean;
+        };
+        /** AccountUpdate */
+        AccountUpdate: {
+            /**
+             * Is Active
+             * @description `false` desactiva la cuenta: su token deja de servir. `true` la reactiva.
+             */
+            is_active: boolean;
+        };
         /** AgeDivisionInput */
         AgeDivisionInput: {
             /**
@@ -750,6 +1522,80 @@ export interface components {
             has_weight_divisions: boolean;
             /** @description Divisiones de peso por género (vacías si no se divide por peso). */
             weight_limits: components["schemas"]["WeightLimitsRead"];
+        };
+        /** AreaCreate */
+        AreaCreate: {
+            /**
+             * Name
+             * @description Nombre del área. No puede repetirse en el torneo.
+             * @example Área 1
+             */
+            name: string;
+            /**
+             * Color
+             * @description Color con que se muestra el área en la pantalla pública, en hexadecimal `#RRGGBB`.
+             * @example #1E88E5
+             */
+            color: string;
+        };
+        /** AreaQueueUpdate */
+        AreaQueueUpdate: {
+            /**
+             * Match Ids
+             * @description Exactamente los combates pendientes del área (sin rounds), en el nuevo orden. Los que no son pendientes conservan su número; los pendientes ocupan los demás en este orden.
+             * @example [
+             *       12,
+             *       15,
+             *       13
+             *     ]
+             */
+            match_ids: number[];
+        };
+        /** AreaRead */
+        AreaRead: {
+            /**
+             * Name
+             * @description Nombre del área. No puede repetirse en el torneo.
+             * @example Área 1
+             */
+            name: string;
+            /**
+             * Color
+             * @description Color con que se muestra el área en la pantalla pública, en hexadecimal `#RRGGBB`.
+             * @example #1E88E5
+             */
+            color: string;
+            /**
+             * Id
+             * @description Identificador del área.
+             */
+            id: number;
+            /**
+             * Tournament Id
+             * @description Id del torneo al que pertenece el área.
+             */
+            tournament_id: number;
+        };
+        /** AreaUpdate */
+        AreaUpdate: {
+            /**
+             * Name
+             * @description Nuevo nombre. No puede repetirse. Si no se envía, no cambia.
+             */
+            name?: string | null;
+            /**
+             * Color
+             * @description Nuevo color `#RRGGBB`. Si no se envía, no cambia.
+             */
+            color?: string | null;
+        };
+        /** AthleteAccountLink */
+        AthleteAccountLink: {
+            /**
+             * Account Id
+             * @description Id de la cuenta a la que se vincula el atleta. La cuenta debe existir.
+             */
+            account_id: number;
         };
         /** AthleteCreate */
         AthleteCreate: {
@@ -851,6 +1697,85 @@ export interface components {
             id: number;
             /** @description Club al que pertenece el atleta. */
             club: components["schemas"]["ClubRead"];
+            /**
+             * Account Id
+             * @description Cuenta que maneja al atleta. `null` si no tiene cuenta.
+             */
+            account_id: number | null;
+        };
+        /** AthleteSavedRead */
+        AthleteSavedRead: {
+            /**
+             * Name
+             * @description Nombre completo del atleta.
+             * @example Mateo Quispe Mamani
+             */
+            name: string;
+            /**
+             * Ci
+             * @description Cédula de identidad, opcional (hay niños que todavía no tienen). Si se informa: de 5 a 9 dígitos y, si corresponde, un complemento de 2 caracteres separado por guion; sin lugar de expedición. Se guarda sin espacios y en mayúsculas, y no puede repetirse. Si no tiene, se omite, o se envía `null` o texto vacío (la respuesta devuelve `null`).
+             * @example 1234567
+             * @example 1234567-1A
+             */
+            ci?: string | null;
+            /**
+             * Birth Date
+             * Format: date
+             * @description Fecha de nacimiento (`YYYY-MM-DD`).
+             * @example 2012-03-14
+             */
+            birth_date: string;
+            /** @description Género del atleta. Debe coincidir con el de la categoría en que se inscribe. */
+            gender: components["schemas"]["Gender"];
+            /**
+             * @description Grado del atleta.
+             * @example kup_6
+             */
+            grade: components["schemas"]["Grade"];
+            /**
+             * Weight Kg
+             * @description Peso en kilogramos, con un decimal como máximo.
+             * @example 38.5
+             */
+            weight_kg: number;
+            /**
+             * Height Cm
+             * @description Estatura en centímetros, opcional (de 50 a 250). No se usa para asignar categorías.
+             * @example 152
+             */
+            height_cm?: number | null;
+            /**
+             * Club Id
+             * @description Id del club al que pertenece. El club debe existir.
+             */
+            club_id: number;
+            /**
+             * Id
+             * @description Identificador del atleta.
+             */
+            id: number;
+            /** @description Club al que pertenece el atleta. */
+            club: components["schemas"]["ClubRead"];
+            /**
+             * Account Id
+             * @description Cuenta que maneja al atleta. `null` si no tiene cuenta.
+             */
+            account_id: number | null;
+            /**
+             * Similar Athlete Ids
+             * @description Ids de atletas parecidos (mismo nombre sin tildes ni mayúsculas y misma fecha de nacimiento). Es solo un aviso: el atleta se guardó igual.
+             */
+            similar_athlete_ids: number[];
+            /**
+             * Moved Registrations
+             * @description Inscripciones que pasaron solas a la categoría donde el atleta ahora encaja (pesaje vuelto a `pending` y sin pesos). Vacío si el cambio no sacó al atleta de ninguna.
+             */
+            moved_registrations?: components["schemas"]["MovedRegistration"][];
+            /**
+             * Withdrawn Category Ids
+             * @description Categorías de las que se lo retiró porque no encaja en ninguna otra del torneo.
+             */
+            withdrawn_category_ids?: number[];
         };
         /** AthleteUpdate */
         AthleteUpdate: {
@@ -889,16 +1814,79 @@ export interface components {
              */
             club_id?: number | null;
         };
+        /**
+         * AwardPlaceRead
+         * @description Lugar de un competidor para la premiación. Sin CI, fecha de nacimiento ni peso.
+         */
+        AwardPlaceRead: {
+            /**
+             * Registration Id
+             * @description Id de la inscripción.
+             */
+            registration_id: number;
+            /**
+             * Athlete Id
+             * @description Id del atleta.
+             */
+            athlete_id: number;
+            /**
+             * Athlete Name
+             * @description Nombre del atleta.
+             */
+            athlete_name: string;
+            /**
+             * Club Name
+             * @description Club del atleta.
+             */
+            club_name: string;
+            /**
+             * Category Id
+             * @description Id de la categoría.
+             */
+            category_id: number;
+            /**
+             * Category Name
+             * @description Nombre de la categoría.
+             */
+            category_name: string;
+            /**
+             * Place Min
+             * @description Mejor lugar posible: 1, 2, 3… Nulo mientras sigue compitiendo, si quedó descalificado en el pesaje o en Festival.
+             * @example 5
+             */
+            place_min: number | null;
+            /**
+             * Place Max
+             * @description Peor lugar posible: igual a `place_min` si el lugar es único; en un rango como 5–8, `place_min` 5 y `place_max` 8.
+             * @example 8
+             */
+            place_max: number | null;
+            /**
+             * Award Delivered
+             * @description Si ya recibió lo suyo (medalla o certificado).
+             */
+            award_delivered: boolean;
+            /**
+             * Award Delivered At
+             * @description Cuándo se marcó entregado, en UTC.
+             */
+            award_delivered_at: string | null;
+            /**
+             * Award Delivered By
+             * @description Quién lo marcó entregado.
+             */
+            award_delivered_by: string | null;
+        };
         /** Body_login */
         Body_login: {
             /**
              * Username
-             * @description Usuario del administrador.
+             * @description Usuario del administrador o del equipo.
              */
             username: string;
             /**
              * Password
-             * @description Contraseña del administrador.
+             * @description Contraseña.
              */
             password: string;
         };
@@ -942,6 +1930,32 @@ export interface components {
              */
             matches: components["schemas"]["MatchRead"][];
         };
+        /**
+         * CategoryAreaAssignment
+         * @description Asigna un área a muchas categorías del torneo a la vez: las de `category_ids`, o las que cumplen todos los
+         *     filtros enviados (`age_division_id`, `gender`, `discipline`).
+         */
+        CategoryAreaAssignment: {
+            /**
+             * Area Id
+             * @description Id del área, del mismo torneo. `null` deja las categorías sin área (se reparten al iniciar).
+             */
+            area_id: number | null;
+            /**
+             * Category Ids
+             * @description Categorías sueltas. No se combina con los filtros.
+             */
+            category_ids?: number[] | null;
+            /**
+             * Age Division Id
+             * @description Todas las categorías de esta división de edad (de la estructura del torneo).
+             */
+            age_division_id?: number | null;
+            /** @description Todas las categorías de este género. */
+            gender?: components["schemas"]["Gender"] | null;
+            /** @description Todas las categorías de esta modalidad: `sparring` o `poomsae`. */
+            discipline?: components["schemas"]["Discipline"] | null;
+        };
         /** CategoryPodiumRead */
         CategoryPodiumRead: {
             /**
@@ -963,12 +1977,14 @@ export interface components {
             bronze: components["schemas"]["PodiumAthleteRead"] | null;
             /**
              * Without Fight
-             * @description `true` si el oro es el único inscrito habilitado de una categoría sin llave, o el campeón de una llave cuyas victorias fueron todas pases directos o walkovers automáticos (ni peleó ni ganó por retiro). Define quién es candidato a exhibición.
+             * @description `true` si el oro es el único inscrito habilitado de una categoría sin llave, o el campeón de una llave cuyas victorias fueron todas pases directos o walkovers automáticos (ni peleó ni ganó por retiro). Define quién es candidato a exhibición. Siempre `false` en poomsae.
              */
             without_fight: boolean;
         };
         /** CategoryPreview */
         CategoryPreview: {
+            /** @description Modalidad de la categoría. */
+            discipline: components["schemas"]["Discipline"];
             /**
              * Grade Group Name
              * @description Grupo de grado. Es nulo en Festival, que no se divide por grado.
@@ -997,7 +2013,7 @@ export interface components {
              */
             tournament_id: number;
             /**
-             * @description Modalidad. Hoy solo existe `sparring` (combate), que es el valor por defecto.
+             * @description Modalidad: `sparring` (combate, el valor por defecto) o `poomsae` (formas).
              * @default sparring
              */
             discipline: components["schemas"]["Discipline"];
@@ -1076,6 +2092,11 @@ export interface components {
              * @description Si es de Festival: no se pesa ni tiene llave, y lo que se muestra es la lista de inscritos (`GET /categories/{id}/registrants`).
              */
             is_festival: boolean;
+            /**
+             * Area Id
+             * @description Id del área donde pelea la categoría entera. Es nulo mientras el admin no la asigna; al iniciar el torneo, las que no tienen área reciben una.
+             */
+            area_id?: number | null;
         };
         /**
          * CategoryStructureRead
@@ -1157,7 +2178,7 @@ export interface components {
             points: number;
             /**
              * Gold
-             * @description Oros del club: campeones de una llave, aunque hayan ganado por descalificados.
+             * @description Oros del club: campeones de una llave, aunque hayan ganado por descalificados, y los de poomsae.
              */
             gold: number;
             /**
@@ -1203,12 +2224,45 @@ export interface components {
              */
             name?: string | null;
         };
+        /** CorrectedRound */
+        CorrectedRound: {
+            /**
+             * Red Points
+             * @description Puntos del lado rojo en el round.
+             * @example 8
+             */
+            red_points: number;
+            /**
+             * Blue Points
+             * @description Puntos del lado azul en el round.
+             * @example 5
+             */
+            blue_points: number;
+        };
+        /** CurrentUserRead */
+        CurrentUserRead: {
+            /**
+             * Username
+             * @description Usuario dueño del token.
+             * @example mesa1
+             */
+            username: string;
+            /**
+             * Roles
+             * @description Sus roles: puede lo de todos ellos.
+             * @example [
+             *       "control_table"
+             *     ]
+             */
+            roles: components["schemas"]["TeamRole"][];
+        };
         /**
          * Discipline
-         * @description Modalidad de la categoría. Hoy solo existe `sparring` (combate).
+         * @description Modalidad de la categoría: `sparring` (combate, con llave) o `poomsae` (formas: una lista ordenada por
+         *     puntaje, sin peso).
          * @enum {string}
          */
-        Discipline: "sparring";
+        Discipline: "sparring" | "poomsae";
         /** ErrorResponse */
         ErrorResponse: {
             /**
@@ -1231,6 +2285,11 @@ export interface components {
              * @example Exhibición 1
              */
             name?: string | null;
+            /**
+             * Area Id
+             * @description Área a cuya cola van los combates de la llave, al final. Si no se envía, al final del área con menos combates pendientes.
+             */
+            area_id?: number | null;
         };
         /** ExhibitionCandidateRead */
         ExhibitionCandidateRead: {
@@ -1280,6 +2339,11 @@ export interface components {
              * @example 12
              */
             athlete_id: number;
+            /**
+             * @description Motivo: `withdrawal` (por defecto: no se presentó, se lesionó o abandonó) o `disqualification` (lo marca la mesa). `points` no se admite (422).
+             * @default withdrawal
+             */
+            win_method: components["schemas"]["WinMethod"];
         };
         /**
          * Gender
@@ -1309,6 +2373,24 @@ export interface components {
             name: string;
             /** @description Primer grado del grupo. El primer grupo empieza en `kup_10` y cada uno empieza después del anterior. */
             from_grade: components["schemas"]["Grade"];
+            /**
+             * Poomsae Min Gold
+             * @description Puntaje mínimo de poomsae para que el único inscrito de una categoría del grupo lleve oro: de 0 a 10, con hasta 4 decimales. Nulo o sin enviar: sin mínimo. Oro, plata y bronce no pueden ir de menor a mayor.
+             * @example 7.5
+             */
+            poomsae_min_gold?: number | null;
+            /**
+             * Poomsae Min Silver
+             * @description Igual que `poomsae_min_gold`, para la plata.
+             * @example 7
+             */
+            poomsae_min_silver?: number | null;
+            /**
+             * Poomsae Min Bronze
+             * @description Igual que `poomsae_min_gold`, para el bronce.
+             * @example 6.5
+             */
+            poomsae_min_bronze?: number | null;
         };
         /** GradeGroupRead */
         GradeGroupRead: {
@@ -1327,12 +2409,149 @@ export interface components {
             from_grade: components["schemas"]["Grade"];
             /** @description Último grado del grupo: el anterior al primero del grupo siguiente (el último grupo llega hasta `dan`). */
             to_grade: components["schemas"]["Grade"];
+            /**
+             * Poomsae Min Gold
+             * @description Puntaje mínimo de poomsae para que el único inscrito de una categoría del grupo lleve oro. Nulo: sin mínimo.
+             */
+            poomsae_min_gold: number | null;
+            /**
+             * Poomsae Min Silver
+             * @description Igual que `poomsae_min_gold`, para la plata.
+             */
+            poomsae_min_silver: number | null;
+            /**
+             * Poomsae Min Bronze
+             * @description Igual que `poomsae_min_gold`, para el bronce. Por debajo, el único inscrito no lleva medalla.
+             */
+            poomsae_min_bronze: number | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** LiveAreaRead */
+        LiveAreaRead: {
+            /**
+             * Id
+             * @description Identificador del área.
+             */
+            id: number;
+            /**
+             * Name
+             * @description Nombre del área.
+             */
+            name: string;
+            /**
+             * Color
+             * @description Color del área, `#RRGGBB`.
+             */
+            color: string;
+            /** @description Combate en curso en el área (tiene rounds y no terminó), o nulo si no hay ninguno. */
+            current_match: components["schemas"]["ScheduledMatchRead"] | null;
+            /**
+             * Next Matches
+             * @description Combates pendientes del área, en orden. Pueden tener un lado nulo mientras esperan al ganador de otro combate.
+             */
+            next_matches: components["schemas"]["ScheduledMatchRead"][];
+        };
+        /** LiveBoardRead */
+        LiveBoardRead: {
+            /**
+             * Tournament Id
+             * @description Id del torneo.
+             */
+            tournament_id: number;
+            /**
+             * Tournament Name
+             * @description Nombre del torneo.
+             */
+            tournament_name: string;
+            /** @description Estado del torneo. */
+            status: components["schemas"]["TournamentStatus"];
+            /**
+             * Areas
+             * @description Las áreas del torneo, por `id`.
+             */
+            areas: components["schemas"]["LiveAreaRead"][];
+        };
+        /**
+         * MatchCorrectionCreate
+         * @description Resultado nuevo y completo de un combate ya cargado: reemplaza al anterior.
+         */
+        MatchCorrectionCreate: {
+            /**
+             * Round Scores
+             * @description Todos los rounds, en orden (se numeran desde 1). Ninguno puede empatar.
+             */
+            round_scores: components["schemas"]["CorrectedRound"][];
+            /**
+             * @description `points`: el ganador sale de los rounds. `withdrawal` o `disqualification`: el ganador es `winner_id` y los rounds pueden ser menos (incluso ninguno).
+             * @default points
+             */
+            win_method: components["schemas"]["WinMethod"];
+            /**
+             * Winner Id
+             * @description Ganador, uno de los dos lados. Obligatorio salvo con `points`; con `points`, si se envía, tiene que coincidir con el que sale de los rounds.
+             */
+            winner_id?: number | null;
+        };
+        /** MatchCorrectionRead */
+        MatchCorrectionRead: {
+            /**
+             * Id
+             * @description Identificador de la corrección.
+             */
+            id: number;
+            /**
+             * Match Id
+             * @description Id del combate corregido.
+             */
+            match_id: number;
+            /**
+             * Corrected By
+             * @description Usuario que corrigió.
+             */
+            corrected_by: string;
+            /**
+             * Corrected At
+             * Format: date-time
+             * @description Cuándo, en UTC.
+             */
+            corrected_at: string;
+            /** @description El resultado de justo antes de esta corrección. */
+            previous: components["schemas"]["MatchResultSnapshot"];
+        };
+        /** MatchInspectionUpdate */
+        MatchInspectionUpdate: {
+            /**
+             * Red Inspected
+             * @description Marca (o desmarca) al lado rojo como inspeccionado. Si no se envía, no cambia.
+             */
+            red_inspected?: boolean | null;
+            /**
+             * Blue Inspected
+             * @description Marca (o desmarca) al lado azul como inspeccionado. Si no se envía, no cambia.
+             */
+            blue_inspected?: boolean | null;
+        };
+        /** MatchMove */
+        MatchMove: {
+            /**
+             * Area Id
+             * @description Id del área de destino, del mismo torneo. El combate va al final de su cola.
+             */
+            area_id: number;
+        };
+        /**
+         * MatchPhase
+         * @description Fase del combate en la cola de su área, aparte de `status`: `pending` (en la cola), `called` (llamado a la mesa
+         *     de inspección) y `ready` (listo: los dos lados inspeccionados; se cumple solo, nadie lo marca). «En combate» (tiene
+         *     rounds y sigue `pending`) y «terminado» (cualquier otro `status`) no son fases: salen de `status` y los rounds; un
+         *     combate terminado no tiene fase.
+         * @enum {string}
+         */
+        MatchPhase: "pending" | "called" | "ready";
         /** MatchRead */
         MatchRead: {
             /**
@@ -1399,7 +2618,7 @@ export interface components {
             next_match_id: number | null;
             /**
              * Forfeited Athlete Id
-             * @description Id del atleta que no se presentó al combate, registrado con `POST /matches/{id}/forfeit`. Es nulo salvo en un `walkover` por retiro; en un `walkover` automático (rival descalificado o sin rival) también es nulo.
+             * @description Id del atleta que se fue del combate (no se presentó, se lesionó, abandonó o lo descalificó la mesa), registrado con `POST /matches/{id}/forfeit`. Es nulo salvo en un `walkover` por retiro y en un `finished` por abandono con rounds cargados; en un `walkover` automático (rival descalificado o sin rival) también es nulo.
              */
             forfeited_athlete_id?: number | null;
             /** @description Estado del combate: `pending` (por jugar o esperando a sus atletas), `bye` (pase directo), `finished` (jugado), `walkover` (ganado sin pelear: el rival está descalificado, no tiene atleta o no se presentó; el ganador avanza) o `no_contest` (sin combate: nadie para pelear, no hay ganador y nadie avanza). */
@@ -1409,17 +2628,90 @@ export interface components {
              * @description Resultado de cada round cargado, en orden.
              */
             round_scores: components["schemas"]["RoundScoreRead"][];
+            /**
+             * In Combat
+             * @description `true` mientras el combate se está peleando: `status` `pending` con al menos un round cargado. Es un dato derivado, no un estado ni una fase: lo prende el primer round cargado y se apaga cuando el combate termina (cualquier otro `status`).
+             * @default false
+             */
+            in_combat: boolean;
+            /**
+             * Area Id
+             * @description Id del área donde se pelea. Es nulo en los pases directos y en los combates que no entraron a la cola (los que ya nacieron terminados).
+             */
+            area_id?: number | null;
+            /**
+             * Queue Position
+             * @description Número del combate en la cola de su área, desde 1. Es nulo sin área.
+             */
+            queue_position?: number | null;
+            /** @description Fase en la cola: `pending`, `called` (llamado a la mesa de inspección) o `ready` (los dos lados inspeccionados). «En combate» es `status` `pending` con rounds. Es nula en un combate terminado (cualquier otro `status`): la fase solo tiene sentido mientras no terminó. */
+            phase?: components["schemas"]["MatchPhase"] | null;
+            /**
+             * Red Inspected
+             * @description Si el lado rojo ya pasó la mesa de inspección.
+             * @default false
+             */
+            red_inspected: boolean;
+            /**
+             * Blue Inspected
+             * @description Si el lado azul ya pasó la mesa de inspección.
+             * @default false
+             */
+            blue_inspected: boolean;
+            /**
+             * Finished At
+             * @description Hora real de fin, en UTC: al cargar el round que decidió el combate o el retiro. Es nula mientras no termina y en los pases directos, `walkover` automáticos y `no_contest`.
+             */
+            finished_at?: string | null;
+            /** @description Motivo de la victoria: `points`, `withdrawal` (el rival no se presentó, se lesionó o abandonó) o `disqualification` (lo marca la mesa). Es nulo mientras no termina y en los pases directos, `walkover` automáticos y `no_contest`. */
+            win_method?: components["schemas"]["WinMethod"] | null;
+        };
+        /** MatchResultSnapshot */
+        MatchResultSnapshot: {
+            /** @description Estado del combate. */
+            status: components["schemas"]["MatchStatus"];
+            /**
+             * Winner Id
+             * @description Ganador.
+             */
+            winner_id: number | null;
+            /** @description Motivo de la victoria. */
+            win_method: components["schemas"]["WinMethod"] | null;
+            /**
+             * Forfeited Athlete Id
+             * @description Quien se retiró, abandonó o fue descalificado por la mesa (`walkover` por retiro, o `finished` por abandono con rounds).
+             */
+            forfeited_athlete_id: number | null;
+            /**
+             * Round Scores
+             * @description Rounds, en orden.
+             */
+            round_scores: components["schemas"]["RoundScoreCreate"][];
         };
         /**
          * MatchStatus
          * @description Estado del combate: `pending` (pendiente: por jugar o esperando a sus atletas), `bye` (pase directo:
-         *     el atleta avanza sin pelear), `finished` (terminado: ya tiene ganador), `walkover` (ganado sin pelear: un lado
+         *     el atleta avanza sin pelear), `finished` (terminado: ya tiene ganador; también por abandono con rounds cargados, con `Match.forfeited_athlete_id`
+         *     del que se fue), `walkover` (ganado sin pelear: un lado
          *     quedó descalificado, su rival vino de un combate sin ganador, o el rival no se presentó y el admin registró su
          *     retiro, en cuyo caso `Match.forfeited_athlete_id` dice quién; gana el otro y avanza) y `no_contest` (sin
          *     combate: los dos lados quedaron descalificados o sin atleta; no hay ganador y nadie avanza).
          * @enum {string}
          */
         MatchStatus: "pending" | "bye" | "finished" | "walkover" | "no_contest";
+        /** MovedRegistration */
+        MovedRegistration: {
+            /**
+             * Registration Id
+             * @description Inscripción que pasó a otra categoría.
+             */
+            registration_id: number;
+            /**
+             * Category Id
+             * @description Categoría nueva, la del mismo torneo donde ahora encaja el atleta.
+             */
+            category_id: number;
+        };
         /**
          * NotWeighedInRead
          * @description Inscripción que no se presentó al pesaje: solo datos públicos, sin CI, fecha de nacimiento ni peso.
@@ -1459,6 +2751,69 @@ export interface components {
              */
             category_name: string;
         };
+        /** OutboxEmailRead */
+        OutboxEmailRead: {
+            /**
+             * Id
+             * @description Identificador del correo.
+             */
+            id: number;
+            /**
+             * Tournament Id
+             * @description Torneo cuyo cierre de inscripciones lo generó.
+             */
+            tournament_id: number;
+            /**
+             * Account Id
+             * @description Cuenta destinataria. `null` en la copia del organizador.
+             */
+            account_id: number | null;
+            /**
+             * To Email
+             * @description Destinatario.
+             */
+            to_email: string;
+            /**
+             * Subject
+             * @description Asunto.
+             */
+            subject: string;
+            /**
+             * Body
+             * @description Cuerpo, en texto plano.
+             */
+            body: string;
+            /** @description Estado del envío. */
+            status: components["schemas"]["OutboxStatus"];
+            /**
+             * Attempts
+             * @description Intentos de envío con Brevo.
+             */
+            attempts: number;
+            /**
+             * Last Error
+             * @description Error del último intento fallido. `null` si no falló.
+             */
+            last_error: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             * @description Cuándo se armó.
+             */
+            created_at: string;
+            /**
+             * Sent At
+             * @description Cuándo salió. `null` si no salió.
+             */
+            sent_at: string | null;
+        };
+        /**
+         * OutboxStatus
+         * @description Estado de un correo de la bandeja: `pending` (por enviar con Brevo), `sent` (enviado), `failed` (Brevo falló en
+         *     todos los intentos) y `held` (retenido: no había clave de Brevo al armarlo; queda en la bandeja sin enviarse).
+         * @enum {string}
+         */
+        OutboxStatus: "pending" | "sent" | "failed" | "held";
         /**
          * PodiumAthleteRead
          * @description Atleta de un podio, solo con datos públicos: sin CI, fecha de nacimiento ni peso.
@@ -1488,6 +2843,138 @@ export interface components {
             club_name: string;
         };
         /**
+         * PoomsaeAbsence
+         * @description Por qué un competidor de poomsae no compitió, marcado por la mesa de control: `no_show` (no se presentó) o
+         *     `withdrawn` (se retiró).
+         * @enum {string}
+         */
+        PoomsaeAbsence: "no_show" | "withdrawn";
+        /** PoomsaeAbsenceCreate */
+        PoomsaeAbsenceCreate: {
+            /**
+             * @description `no_show` (no se presentó) o `withdrawn` (se retiró).
+             * @example no_show
+             */
+            reason: components["schemas"]["PoomsaeAbsence"];
+        };
+        /** PoomsaeAbsenceRead */
+        PoomsaeAbsenceRead: {
+            /**
+             * Registration Id
+             * @description Id de la inscripción.
+             */
+            registration_id: number;
+            /** @description Por qué no compitió: `no_show` o `withdrawn`. */
+            reason: components["schemas"]["PoomsaeAbsence"];
+        };
+        /** PoomsaeRankingEntryRead */
+        PoomsaeRankingEntryRead: {
+            /**
+             * Registration Id
+             * @description Id de la inscripción.
+             */
+            registration_id: number;
+            /**
+             * Athlete Id
+             * @description Id del atleta.
+             */
+            athlete_id: number;
+            /**
+             * Name
+             * @description Nombre del atleta.
+             * @example Mateo Quispe Mamani
+             */
+            name: string;
+            /**
+             * Club Name
+             * @description Nombre del club del atleta.
+             * @example Dojang Central
+             */
+            club_name: string;
+            /**
+             * Score
+             * @description Puntaje final. Nulo mientras no se carga.
+             * @example 7.835
+             */
+            score: number | null;
+            /**
+             * Place
+             * @description Lugar por puntaje, de mayor a menor, desde 1. Nulo sin puntaje.
+             * @example 1
+             */
+            place: number | null;
+            /** @description `no_show` (no se presentó) o `withdrawn` (se retiró) si la mesa lo marcó ausente; va al final, sin puntaje ni lugar. Nulo si compite. */
+            absence: components["schemas"]["PoomsaeAbsence"] | null;
+        };
+        /** PoomsaeScoreCorrectionCreate */
+        PoomsaeScoreCorrectionCreate: {
+            /**
+             * Score
+             * @description Puntaje corregido, con las mismas reglas que al cargar. `null` lo borra (lo cargado al competidor equivocado): la mesa lo puede volver a cargar.
+             * @example 7.9
+             */
+            score: number | null;
+        };
+        /** PoomsaeScoreCorrectionRead */
+        PoomsaeScoreCorrectionRead: {
+            /**
+             * Corrected By
+             * @description Usuario que corrigió.
+             */
+            corrected_by: string;
+            /**
+             * Corrected At
+             * Format: date-time
+             * @description Cuándo, en UTC.
+             */
+            corrected_at: string;
+            /**
+             * Previous Score
+             * @description El puntaje de justo antes de esta corrección.
+             * @example 7.835
+             */
+            previous_score: number;
+        };
+        /** PoomsaeScoreCreate */
+        PoomsaeScoreCreate: {
+            /**
+             * Score
+             * @description Puntaje final del competidor, ya promediado por los pulsadores: de 0 a 10, con hasta 4 decimales. No puede repetir el de otro competidor de la categoría: va el que salió del desempate.
+             * @example 7.835
+             */
+            score: number;
+        };
+        /** PoomsaeScoreRead */
+        PoomsaeScoreRead: {
+            /**
+             * Registration Id
+             * @description Id de la inscripción.
+             */
+            registration_id: number;
+            /**
+             * Score
+             * @description Puntaje final, con hasta 4 decimales.
+             * @example 7.835
+             */
+            score: number;
+            /**
+             * Recorded By
+             * @description Quién lo cargó (la carga original; las correcciones van en `corrections`).
+             */
+            recorded_by: string;
+            /**
+             * Recorded At
+             * Format: date-time
+             * @description Cuándo se cargó, en UTC. El plazo para corregir (`correction_window_minutes`) corre desde acá.
+             */
+            recorded_at: string;
+            /**
+             * Corrections
+             * @description Correcciones de la inscripción, la más vieja primero.
+             */
+            corrections: components["schemas"]["PoomsaeScoreCorrectionRead"][];
+        };
+        /**
          * RegistrantRead
          * @description Inscrito de una categoría, solo con datos públicos: sin CI, fecha de nacimiento ni peso (solo el estado del pesaje).
          */
@@ -1511,6 +2998,14 @@ export interface components {
             club: string;
             /** @description Estado del pesaje de la inscripción, nunca los kilos. Mientras se decide un pesaje que no entró (`failed_first`, `second_allowed`) se muestra `pending`: en público solo se ve el resultado. */
             weigh_in_status: components["schemas"]["WeighInStatus"];
+        };
+        /** RegistrationCategoryUpdate */
+        RegistrationCategoryUpdate: {
+            /**
+             * Category Id
+             * @description Id de la nueva categoría, del mismo torneo.
+             */
+            category_id: number;
         };
         /** RegistrationCreate */
         RegistrationCreate: {
@@ -1548,6 +3043,8 @@ export interface components {
             category: components["schemas"]["CategoryRead"];
             /** @description Estado del pesaje de la inscripción. */
             weigh_in_status: components["schemas"]["WeighInStatus"];
+            /** @description Solo en poomsae: `no_show` (no se presentó) o `withdrawn` (se retiró), marcado por la mesa de control. Nulo si compite. */
+            poomsae_absence: components["schemas"]["PoomsaeAbsence"] | null;
             /**
              * First Weight Kg
              * @description Peso del primer pesaje en kg. `null` si todavía no se pesó.
@@ -1558,6 +3055,11 @@ export interface components {
              * @description Peso del segundo pesaje en kg. `null` si no hubo segundo pesaje.
              */
             second_weight_kg: number | null;
+            /**
+             * Registered By Account Id
+             * @description Cuenta que hizo la inscripción. `null` si la hizo el organizador.
+             */
+            registered_by_account_id: number | null;
         };
         /** RoundScoreCreate */
         RoundScoreCreate: {
@@ -1616,6 +3118,294 @@ export interface components {
              */
             round_winner_id: number | null;
         };
+        /**
+         * ScheduledMatchRead
+         * @description Combate de la cola con lo que hace falta para mostrarlo solo: llave, clubes, área y hora estimada. Sin datos
+         *     sensibles (es público).
+         */
+        ScheduledMatchRead: {
+            /**
+             * Id
+             * @description Identificador del combate.
+             */
+            id: number;
+            /**
+             * Round Number
+             * @description Ronda de la llave a la que pertenece el combate: 1 es la primera y la última es la final.
+             */
+            round_number: number;
+            /**
+             * Slot
+             * @description Posición del combate dentro de su ronda, desde 0, de arriba hacia abajo.
+             */
+            slot: number;
+            /**
+             * Athlete Red Id
+             * @description Id del atleta del lado rojo. Es nulo si todavía no se definió (espera a un combate anterior) o si el combate es un pase directo y este lado queda vacío.
+             */
+            athlete_red_id: number | null;
+            /**
+             * Athlete Red Name
+             * @description Nombre del atleta del lado rojo.
+             */
+            athlete_red_name?: string | null;
+            /**
+             * Athlete Blue Id
+             * @description Id del atleta del lado azul. Es nulo si todavía no se definió o si es un pase directo.
+             */
+            athlete_blue_id: number | null;
+            /**
+             * Athlete Blue Name
+             * @description Nombre del atleta del lado azul.
+             */
+            athlete_blue_name?: string | null;
+            /**
+             * Athlete Red Disqualified
+             * @description `true` si el atleta del lado rojo está descalificado (por peso o por no presentarse al pesaje). Es `false` si el lado está vacío.
+             * @default false
+             */
+            athlete_red_disqualified: boolean;
+            /**
+             * Athlete Blue Disqualified
+             * @description `true` si el atleta del lado azul está descalificado (por peso o por no presentarse al pesaje). Es `false` si el lado está vacío.
+             * @default false
+             */
+            athlete_blue_disqualified: boolean;
+            /**
+             * Winner Id
+             * @description Id del ganador del combate. Es nulo mientras no termine; en un pase directo, es el atleta que pasa.
+             */
+            winner_id: number | null;
+            /**
+             * Winner Name
+             * @description Nombre del ganador del combate.
+             */
+            winner_name?: string | null;
+            /**
+             * Next Match Id
+             * @description Id del combate de la siguiente ronda al que avanza el ganador. Es nulo en la final.
+             */
+            next_match_id: number | null;
+            /**
+             * Forfeited Athlete Id
+             * @description Id del atleta que se fue del combate (no se presentó, se lesionó, abandonó o lo descalificó la mesa), registrado con `POST /matches/{id}/forfeit`. Es nulo salvo en un `walkover` por retiro y en un `finished` por abandono con rounds cargados; en un `walkover` automático (rival descalificado o sin rival) también es nulo.
+             */
+            forfeited_athlete_id?: number | null;
+            /** @description Estado del combate: `pending` (por jugar o esperando a sus atletas), `bye` (pase directo), `finished` (jugado), `walkover` (ganado sin pelear: el rival está descalificado, no tiene atleta o no se presentó; el ganador avanza) o `no_contest` (sin combate: nadie para pelear, no hay ganador y nadie avanza). */
+            status: components["schemas"]["MatchStatus"];
+            /**
+             * Round Scores
+             * @description Resultado de cada round cargado, en orden.
+             */
+            round_scores: components["schemas"]["RoundScoreRead"][];
+            /**
+             * In Combat
+             * @description `true` mientras el combate se está peleando: `status` `pending` con al menos un round cargado. Es un dato derivado, no un estado ni una fase: lo prende el primer round cargado y se apaga cuando el combate termina (cualquier otro `status`).
+             * @default false
+             */
+            in_combat: boolean;
+            /**
+             * Area Id
+             * @description Id del área donde se pelea. Es nulo en los pases directos y en los combates que no entraron a la cola (los que ya nacieron terminados).
+             */
+            area_id?: number | null;
+            /**
+             * Queue Position
+             * @description Número del combate en la cola de su área, desde 1. Es nulo sin área.
+             */
+            queue_position?: number | null;
+            /** @description Fase en la cola: `pending`, `called` (llamado a la mesa de inspección) o `ready` (los dos lados inspeccionados). «En combate» es `status` `pending` con rounds. Es nula en un combate terminado (cualquier otro `status`): la fase solo tiene sentido mientras no terminó. */
+            phase?: components["schemas"]["MatchPhase"] | null;
+            /**
+             * Red Inspected
+             * @description Si el lado rojo ya pasó la mesa de inspección.
+             * @default false
+             */
+            red_inspected: boolean;
+            /**
+             * Blue Inspected
+             * @description Si el lado azul ya pasó la mesa de inspección.
+             * @default false
+             */
+            blue_inspected: boolean;
+            /**
+             * Finished At
+             * @description Hora real de fin, en UTC: al cargar el round que decidió el combate o el retiro. Es nula mientras no termina y en los pases directos, `walkover` automáticos y `no_contest`.
+             */
+            finished_at?: string | null;
+            /** @description Motivo de la victoria: `points`, `withdrawal` (el rival no se presentó, se lesionó o abandonó) o `disqualification` (lo marca la mesa). Es nulo mientras no termina y en los pases directos, `walkover` automáticos y `no_contest`. */
+            win_method?: components["schemas"]["WinMethod"] | null;
+            /**
+             * Bracket Id
+             * @description Id de la llave del combate.
+             */
+            bracket_id: number;
+            /**
+             * Category Id
+             * @description Id de la categoría. Es nulo en un combate de exhibición.
+             */
+            category_id: number | null;
+            /**
+             * Bracket Name
+             * @description Nombre de la categoría (su `name`) o de la llave de exhibición.
+             * @example Principiantes · Cadete · Masculino · 37.1–41 kg
+             */
+            bracket_name: string;
+            /**
+             * Bracket Rounds
+             * @description Cantidad de rondas de la llave: el combate es la final si `round_number` es igual a esto, la semifinal si es uno menos.
+             */
+            bracket_rounds: number;
+            /**
+             * Rounds To Win
+             * @description Rounds que hay que ganar para ganar el combate.
+             */
+            rounds_to_win: number;
+            /**
+             * Athlete Red Club Name
+             * @description Club del atleta del lado rojo.
+             */
+            athlete_red_club_name?: string | null;
+            /**
+             * Athlete Blue Club Name
+             * @description Club del atleta del lado azul.
+             */
+            athlete_blue_club_name?: string | null;
+            /**
+             * Area Name
+             * @description Nombre del área. Es nulo sin área.
+             */
+            area_name?: string | null;
+            /**
+             * Area Color
+             * @description Color del área, `#RRGGBB`. Es nulo sin área.
+             */
+            area_color?: string | null;
+            /**
+             * Estimated Start At
+             * @description Hora estimada de inicio, en UTC, calculada al leer: la hora real de fin del último combate terminado del área (o la hora de inicio de los combates si no hay) más la duración de cada combate no terminado que va antes en la cola. Es nula sin hora de inicio de los combates, sin área o si ya terminó.
+             */
+            estimated_start_at?: string | null;
+        };
+        /**
+         * ScoresheetRead
+         * @description Datos para imprimir el acta de una categoría: la API no genera el documento.
+         */
+        ScoresheetRead: {
+            /**
+             * Tournament Name
+             * @description Nombre del torneo.
+             */
+            tournament_name: string;
+            /**
+             * Tournament Date
+             * Format: date
+             * @description Fecha del torneo.
+             */
+            tournament_date: string;
+            /**
+             * Tournament Location
+             * @description Lugar del torneo.
+             */
+            tournament_location: string;
+            /**
+             * Category Id
+             * @description Id de la categoría.
+             */
+            category_id: number;
+            /**
+             * Category Name
+             * @description Nombre de la categoría.
+             */
+            category_name: string;
+            /**
+             * Area Name
+             * @description Área donde pelea la categoría. Nula sin área.
+             */
+            area_name: string | null;
+            /**
+             * Matches
+             * @description Combates de la llave por ronda y posición, con rounds, ganador y motivo. Vacía sin llave.
+             */
+            matches: components["schemas"]["ScheduledMatchRead"][];
+            /**
+             * Places
+             * @description Lugar de cada inscrito, como en la premiación.
+             */
+            places: components["schemas"]["AwardPlaceRead"][];
+        };
+        /**
+         * TeamRole
+         * @description Rol de un usuario del equipo del evento: `admin` (todo), `control_table` (mesa de control: llama a los atletas y
+         *     carga rounds y retiros, en cualquier área), `inspector` (mesa de inspección), `weigh_in` (pesaje) y `awards`
+         *     (premiación). Un usuario puede tener varios.
+         * @enum {string}
+         */
+        TeamRole: "admin" | "control_table" | "inspector" | "weigh_in" | "awards";
+        /** TeamUserCreate */
+        TeamUserCreate: {
+            /**
+             * Username
+             * @description Usuario con el que inicia sesión. No puede repetirse ni ser el del administrador del servidor.
+             * @example mesa1
+             */
+            username: string;
+            /**
+             * Password
+             * @description Contraseña, de 8 caracteres o más. Se guarda con hash.
+             */
+            password: string;
+            /**
+             * Roles
+             * @description Uno o más roles, sin repetir.
+             * @example [
+             *       "inspector",
+             *       "weigh_in"
+             *     ]
+             */
+            roles: components["schemas"]["TeamRole"][];
+        };
+        /** TeamUserRead */
+        TeamUserRead: {
+            /**
+             * Id
+             * @description Identificador del usuario.
+             */
+            id: number;
+            /**
+             * Username
+             * @description Usuario con el que inicia sesión.
+             */
+            username: string;
+            /**
+             * Roles
+             * @description Sus roles.
+             */
+            roles: components["schemas"]["TeamRole"][];
+            /**
+             * Is Active
+             * @description `false` si está desactivado (no se borran usuarios).
+             */
+            is_active: boolean;
+        };
+        /** TeamUserUpdate */
+        TeamUserUpdate: {
+            /**
+             * Password
+             * @description Contraseña nueva. Si no se envía, no cambia.
+             */
+            password?: string | null;
+            /**
+             * Roles
+             * @description Roles nuevos: reemplazan la lista entera. Si no se envía, no cambia.
+             */
+            roles?: components["schemas"]["TeamRole"][] | null;
+            /**
+             * Is Active
+             * @description `false` desactiva al usuario: ya no inicia sesión y su token deja de servir. Si no se envía, no cambia.
+             */
+            is_active?: boolean | null;
+        };
         /** TokenResponse */
         TokenResponse: {
             /**
@@ -1635,6 +3425,14 @@ export interface components {
              * @example 28800
              */
             expires_in: number;
+            /**
+             * Roles
+             * @description Roles del usuario que inició sesión. El administrador del servidor tiene `admin`.
+             * @example [
+             *       "admin"
+             *     ]
+             */
+            roles: components["schemas"]["TeamRole"][];
         };
         /** TournamentCreate */
         TournamentCreate: {
@@ -1716,6 +3514,23 @@ export interface components {
              * @description Fecha límite de inscripción, siempre en UTC (ej. `2027-11-26T22:00:00Z`): el frontend la muestra en hora de Bolivia. Es nula mientras no se fije.
              */
             registration_deadline: string | null;
+            /**
+             * Matches Start At
+             * @description Hora de inicio de los combates, en UTC: de ahí parte la hora estimada de cada combate. Es nula mientras no se fije (y entonces no hay hora estimada).
+             */
+            matches_start_at?: string | null;
+            /**
+             * Match Duration Minutes
+             * @description Duración de cada combate para la hora estimada, en minutos. Por defecto 10. Los pases directos y los `walkover` duran 0.
+             * @default 10
+             */
+            match_duration_minutes: number;
+            /**
+             * Correction Window Minutes
+             * @description Minutos que tiene el admin para corregir un combate desde que se cargó su resultado. Por defecto 30.
+             * @default 30
+             */
+            correction_window_minutes: number;
         };
         /** TournamentStartRead */
         TournamentStartRead: {
@@ -1776,6 +3591,23 @@ export interface components {
              */
             registration_deadline: string | null;
             /**
+             * Matches Start At
+             * @description Hora de inicio de los combates, en UTC: de ahí parte la hora estimada de cada combate. Es nula mientras no se fije (y entonces no hay hora estimada).
+             */
+            matches_start_at?: string | null;
+            /**
+             * Match Duration Minutes
+             * @description Duración de cada combate para la hora estimada, en minutos. Por defecto 10. Los pases directos y los `walkover` duran 0.
+             * @default 10
+             */
+            match_duration_minutes: number;
+            /**
+             * Correction Window Minutes
+             * @description Minutos que tiene el admin para corregir un combate desde que se cargó su resultado. Por defecto 30.
+             * @default 30
+             */
+            correction_window_minutes: number;
+            /**
              * Not Weighed In
              * @description Inscripciones que no se presentaron al pesaje (`pending`) y quedaron en `no_show` con este inicio, ordenadas por categoría y nombre. Vacía si todos se pesaron.
              */
@@ -1818,6 +3650,21 @@ export interface components {
              * @description Nuevos puntos por niño de Festival, de 0 a 1000. Solo en `draft`. Si no se envía, no cambia.
              */
             points_festival?: number | null;
+            /**
+             * Matches Start At
+             * @description Nueva hora de inicio de los combates, en ISO 8601 con zona horaria obligatoria (ej. `2027-05-10T09:00:00-04:00`); se guarda en UTC. Solo hasta iniciar el torneo (`draft`, `registration_open` o `weigh_in`; 409 en otro estado). Si no se envía, no cambia; `null` la borra.
+             */
+            matches_start_at?: string | null;
+            /**
+             * Match Duration Minutes
+             * @description Nueva duración de cada combate para la hora estimada, en minutos (de 1 a 60). Solo en `draft` (409 en otro estado). Si no se envía, no cambia.
+             */
+            match_duration_minutes?: number | null;
+            /**
+             * Correction Window Minutes
+             * @description Nuevo plazo para corregir un combate desde que se cargó su resultado, en minutos (de 1 a 240). Solo en `draft` (409 en otro estado). Si no se envía, no cambia.
+             */
+            correction_window_minutes?: number | null;
             /**
              * Name
              * @description Nuevo nombre. Si no se envía, no cambia.
@@ -1864,9 +3711,9 @@ export interface components {
         /**
          * WeighInStatus
          * @description Estado del pesaje de una inscripción: `pending` (sin pesar), `failed_first` (no entró en el peso de su categoría
-         *     en el primer pesaje; espera la decisión del admin), `second_allowed` (segundo pesaje habilitado), `cleared`
+         *     en el primer pesaje; espera la decisión del pesaje), `second_allowed` (segundo pesaje habilitado), `cleared`
          *     (habilitado para competir), `disqualified` (descalificado por peso), `no_show` (no se presentó al pesaje) y
-         *     `not_required` (Festival: no se pesa).
+         *     `not_required` (Festival y poomsae: no se pesa).
          * @enum {string}
          */
         WeighInStatus: "pending" | "failed_first" | "second_allowed" | "cleared" | "disqualified" | "no_show" | "not_required";
@@ -1920,6 +3767,13 @@ export interface components {
              */
             female: number[];
         };
+        /**
+         * WinMethod
+         * @description Motivo de la victoria: `points` (por puntos: el round que decide el combate), `withdrawal` (retiro: el rival no
+         *     se presentó, se lesionó o abandonó) o `disqualification` (descalificación del rival, la marca la mesa).
+         * @enum {string}
+         */
+        WinMethod: "points" | "withdrawal" | "disqualification";
     };
     responses: never;
     parameters: never;
@@ -1951,7 +3805,7 @@ export interface operations {
                     "application/json": components["schemas"]["TokenResponse"];
                 };
             };
-            /** @description Usuario o contraseña incorrectos. */
+            /** @description Usuario o contraseña incorrectos (el mismo mensaje si el usuario no existe o está desactivado). */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -1967,6 +3821,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_current_user: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentUserRead"];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -2204,7 +4087,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AthleteRead"];
+                    "application/json": components["schemas"]["AthleteSavedRead"];
                 };
             };
             /** @description No autenticado: falta el token de acceso, es inválido o venció. */
@@ -2297,7 +4180,7 @@ export interface operations {
     update_athlete: {
         parameters: {
             query?: {
-                /** @description Confirma que el atleta sea retirado de las categorías de torneos en `registration_open` donde ya no encaja. */
+                /** @description Confirma el cambio cuando saca al atleta de su categoría en un torneo en `registration_open` o `weigh_in`: la inscripción pasa a la categoría de su misma modalidad donde ahora encaja o, si no encaja en ninguna, se retira. */
                 confirm_withdrawal?: boolean;
             };
             header?: never;
@@ -2318,7 +4201,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AthleteRead"];
+                    "application/json": components["schemas"]["AthleteSavedRead"];
                 };
             };
             /** @description No autenticado: falta el token de acceso, es inválido o venció. */
@@ -2573,7 +4456,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description La fecha límite solo se cambia en `draft` o `registration_open`; los puntos, solo en `draft`. */
+            /** @description La fecha límite solo se cambia en `draft` o `registration_open`; los puntos, la duración de los combates y el plazo de correcciones, solo en `draft`; la hora de inicio de los combates, hasta iniciar; con inscritos, la fecha no pasa a otro año. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2903,7 +4786,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description El torneo no está en curso, o quedan combates por jugar. */
+            /** @description El torneo no está en curso, quedan combates por jugar o faltan puntajes de poomsae. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2929,6 +4812,7 @@ export interface operations {
                 tournament_id?: number | null;
                 grade_group_id?: number | null;
                 gender?: components["schemas"]["Gender"] | null;
+                discipline?: components["schemas"]["Discipline"] | null;
                 has_registrants?: boolean | null;
             };
             header?: never;
@@ -3326,7 +5210,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Las inscripciones no están abiertas, o el atleta ya está inscrito en esa categoría o en otra del mismo torneo. */
+            /** @description Las inscripciones no están abiertas, o el atleta ya está inscrito en esa categoría o en otra de la misma modalidad del torneo. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3402,6 +5286,68 @@ export interface operations {
             };
         };
     };
+    update_registration_category: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registration_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegistrationCategoryUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistrationRead"];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description La inscripción o la categoría no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El torneo no admite correcciones: ya inició o está en preparación. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     record_weigh_in: {
         parameters: {
             query?: never;
@@ -3444,7 +5390,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description El torneo no está en pesaje, la inscripción no admite un peso en su estado actual o es de Festival. */
+            /** @description El torneo no está en pesaje, la inscripción no admite un peso en su estado actual o es de Festival o poomsae. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3560,7 +5506,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description El torneo no está en pesaje, la inscripción no está en `failed_first` o es de Festival. */
+            /** @description El torneo no está en pesaje, la inscripción no está en `failed_first` o es de Festival o poomsae. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3618,7 +5564,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description El torneo no está en pesaje, la inscripción no está en `failed_first` o es de Festival. */
+            /** @description El torneo no está en pesaje, la inscripción no está en `failed_first` o es de Festival o poomsae. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4114,7 +6060,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description El torneo no está en curso, el combate no está pendiente, todavía no tiene a sus dos atletas definidos o ya tiene rounds cargados. */
+            /** @description El torneo no está en curso, el combate no está pendiente o todavía no tiene a sus dos atletas definidos. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4172,7 +6118,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description El torneo no está en curso, el combate no tiene un retiro para deshacer o el combate siguiente ya se resolvió o tiene rounds. */
+            /** @description El torneo no está en curso, el combate no tiene un retiro para deshacer (o sus rounds ya dan la victoria por puntos) o el combate siguiente ya se resolvió o tiene rounds. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4188,6 +6134,2619 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_match_corrections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                match_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchCorrectionRead"][];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El combate no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_match_correction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                match_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MatchCorrectionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchRead"];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El combate no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El torneo no está en curso, el combate no tiene un resultado corregible, pasó el plazo o el combate siguiente ya se peleó. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    call_match_to_inspection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                match_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchRead"];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El combate no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El torneo no está en curso, el combate ya fue llamado, ya tiene rounds o terminó, o todavía no tiene a sus dos atletas definidos. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_match_call: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                match_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchRead"];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El combate no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El torneo no está en curso, el combate no fue llamado, ya tiene rounds o terminó. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_match_inspection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                match_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MatchInspectionUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchRead"];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El combate no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El torneo no está en curso, el combate no fue llamado, ya tiene rounds o terminó. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_areas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tournament_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AreaRead"][];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El torneo no existe (o está en preparación y no se envió token). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_area: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tournament_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AreaCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AreaRead"];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El torneo no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ya hay un área con ese nombre en el torneo. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_area: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                area_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El área no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Es la única área del torneo, o tiene un combate en curso. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_area: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                area_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AreaUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AreaRead"];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El área no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ya hay un área con ese nombre en el torneo. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assign_areas_to_categories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tournament_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryAreaAssignment"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryRead"][];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El torneo no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_area_queue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                area_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduledMatchRead"][];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El área no existe (o su torneo está en preparación y no se envió token). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reorder_area_queue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                area_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AreaQueueUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduledMatchRead"][];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El área no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El torneo no está en curso. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_match_to_area: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                match_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MatchMove"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchRead"];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El combate no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El torneo no está en curso, o el combate no es un pendiente de la cola (en combate, terminado o pase directo). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_live_board: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tournament_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveBoardRead"];
+                };
+            };
+            /** @description Nada cambió desde el `ETag` enviado en `If-None-Match`. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El torneo no existe (o está en preparación y no se envió token). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stream_live_board: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tournament_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description El stream de eventos. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El torneo no existe (o está en preparación y no se envió token). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_athlete_matches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tournament_id: number;
+                athlete_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduledMatchRead"][];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El torneo o el atleta no existe (o el torneo está en preparación y no se envió token). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_club_matches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tournament_id: number;
+                club_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduledMatchRead"][];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El torneo o el club no existe (o el torneo está en preparación y no se envió token). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_team_users: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamUserRead"][];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_team_user: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamUserCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamUserRead"];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El usuario ya existe o es el del administrador del servidor. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_team_user: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamUserUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamUserRead"];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Usuario no encontrado. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_awards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tournament_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AwardPlaceRead"][];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El torneo no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El torneo todavía no empezó. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_award_delivered: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registration_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AwardPlaceRead"];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description La inscripción no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El torneo no empezó, o el competidor todavía no tiene lugar. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unmark_award_delivered: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registration_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AwardPlaceRead"];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description La inscripción no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El torneo todavía no empezó. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_scoresheet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoresheetRead"];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description La categoría no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El torneo todavía no empezó. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_my_account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountRead"];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El correo de la cuenta no está verificado, o el token es del login del admin o del equipo (no de una cuenta). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No se pudieron bajar las claves de Google para verificar el token. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_my_athletes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AthleteRead"][];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El correo de la cuenta no está verificado, o el token es del login del admin o del equipo (no de una cuenta). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No se pudieron bajar las claves de Google para verificar el token. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_my_athlete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AthleteCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AthleteSavedRead"];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El correo de la cuenta no está verificado, o el token es del login del admin o del equipo (no de una cuenta). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El club no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ya existe un atleta con ese CI. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description No se pudieron bajar las claves de Google para verificar el token. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_my_athlete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                athlete_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AthleteRead"];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El correo de la cuenta no está verificado, o el token es del login del admin o del equipo (no de una cuenta). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El atleta no existe o no es de la cuenta. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description No se pudieron bajar las claves de Google para verificar el token. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_my_athlete: {
+        parameters: {
+            query?: {
+                /** @description Confirma el cambio cuando saca al atleta de su categoría con las inscripciones abiertas: la inscripción pasa a la categoría de su misma modalidad donde ahora encaja o, si no encaja en ninguna, se retira. */
+                confirm_withdrawal?: boolean;
+            };
+            header?: never;
+            path: {
+                athlete_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AthleteUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AthleteSavedRead"];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El correo de la cuenta no está verificado, o el token es del login del admin o del equipo (no de una cuenta). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El atleta no existe o no es de la cuenta, o el club no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ya existe otro atleta con ese CI, el atleta dejaría de encajar en un torneo en pesaje o en curso, o falta confirmar el retiro de categorías. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description No se pudieron bajar las claves de Google para verificar el token. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_my_athlete_eligible_categories: {
+        parameters: {
+            query: {
+                /** @description Torneo en el que se buscan las categorías. */
+                tournament_id: number;
+            };
+            header?: never;
+            path: {
+                athlete_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryRead"][];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El correo de la cuenta no está verificado, o el token es del login del admin o del equipo (no de una cuenta). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El atleta no existe o no es de la cuenta, o el torneo no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description No se pudieron bajar las claves de Google para verificar el token. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_my_registrations: {
+        parameters: {
+            query?: {
+                tournament_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistrationRead"][];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El correo de la cuenta no está verificado, o el token es del login del admin o del equipo (no de una cuenta). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description No se pudieron bajar las claves de Google para verificar el token. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_my_registration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegistrationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistrationRead"];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El correo de la cuenta no está verificado, o el token es del login del admin o del equipo (no de una cuenta). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El atleta no existe o no es de la cuenta, o la categoría no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Las inscripciones no están abiertas, o el atleta ya está inscrito en esa categoría o en otra de la misma modalidad del torneo. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description No se pudieron bajar las claves de Google para verificar el token. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_my_registration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registration_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El correo de la cuenta no está verificado, o el token es del login del admin o del equipo (no de una cuenta). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description La inscripción no existe o no es de un atleta de la cuenta. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Las inscripciones no están abiertas. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description No se pudieron bajar las claves de Google para verificar el token. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_accounts: {
+        parameters: {
+            query?: {
+                /** @description Texto a buscar en el correo o el nombre. Si se omite o está vacío, devuelve todas. */
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountRead"][];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountRead"];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description La cuenta no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    link_athlete_to_account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                athlete_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AthleteAccountLink"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AthleteRead"];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El atleta o la cuenta no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unlink_athlete_from_account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                athlete_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AthleteRead"];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El atleta no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_outbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tournament_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboxEmailRead"][];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El torneo no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_outbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tournament_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboxEmailRead"][];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El torneo no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No hay clave de Brevo configurada en el servidor. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_score: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registration_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PoomsaeScoreCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoomsaeScoreRead"];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description La inscripción no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El torneo no está en curso o el competidor ya tiene otro puntaje. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_absence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registration_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PoomsaeAbsenceCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoomsaeAbsenceRead"];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description La inscripción no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El torneo no está en curso o el competidor ya tiene puntaje. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_absence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registration_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description La inscripción no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El torneo no está en curso. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_poomsae_score_corrections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registration_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoomsaeScoreCorrectionRead"][];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description La inscripción no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_poomsae_score_correction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registration_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PoomsaeScoreCorrectionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoomsaeScoreRead"];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description La inscripción no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El torneo no está en curso, el competidor no tiene puntaje o pasó el plazo. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_poomsae_ranking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoomsaeRankingEntryRead"][];
+                };
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sin token, las inscripciones siguen abiertas: la lista se publica al llegar al Pesaje. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description La categoría no existe (o su torneo está en preparación y no se envió token). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_test_alert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No autenticado: falta el token de acceso, es inválido o venció. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El servidor no tiene alertas configuradas. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description El servicio de alertas no respondió o rechazó la clave. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

@@ -13,10 +13,28 @@ import {
   type GroupDraft,
 } from "./category-structure";
 
+const noPoomsaeMinimums = {
+  poomsae_min_gold: null,
+  poomsae_min_silver: null,
+  poomsae_min_bronze: null,
+};
+
 const structure: CategoryStructure = {
   grade_groups: [
-    { id: 1, name: "Iniciación", from_grade: "kup_10", to_grade: "kup_6" },
-    { id: 2, name: "Avanzados", from_grade: "kup_5", to_grade: "dan" },
+    {
+      id: 1,
+      name: "Iniciación",
+      from_grade: "kup_10",
+      to_grade: "kup_6",
+      ...noPoomsaeMinimums,
+    },
+    {
+      id: 2,
+      name: "Avanzados",
+      from_grade: "kup_5",
+      to_grade: "dan",
+      ...noPoomsaeMinimums,
+    },
   ],
   age_divisions: [
     {
