@@ -16,7 +16,7 @@
 - Borrar un área pasa sus combates pendientes al área con menos carga. Da 409 si es la única o si tiene
   un combate en curso.
 
-## Propuesta (por aprobar)
+## Propuesta (aprobada)
 
 - **Entrada:** una tarjeta «Áreas» en la página del torneo, junto a la de estructura, hasta que finaliza.
   Dice cuántas áreas hay y cuántas categorías siguen sin área.
@@ -36,12 +36,12 @@
 
 ## Tasks
 
-- [ ] T1 (S1): lógica en `src/lib/areas.ts`, test primero: agrupar por división y género, detectar «Varias
-      áreas», contar las que no tienen área y dejar fuera Festival y poomsae
-- [ ] T2 (S1): pantalla y tarjeta de entrada; crear, editar y borrar áreas
+- [x] T1 (S1): lógica en `src/lib/areas.ts`, test primero: agrupar por división y género, detectar «Varias
+      áreas», contar las que no tienen área y dejar fuera Festival y poomsae — 4e2bc71
+- [x] T2 (S1): pantalla y tarjeta de entrada; crear, editar y borrar áreas — fa90c69
 - [ ] T3 (S1): reparto por división de edad y género
 - [ ] T4 (S1): cambiar el área de una categoría suelta
-- [ ] T5: E2E en `e2e/admin.spec.ts` (lo corre el agente de VS Code) y verificación a 390 y 1280 px
+- [ ] T5: E2E en `e2e/admin.spec.ts` y verificación a 390 y 1280 px
 
 T1 y T2 van en un PR; T3 a T5, en otro.
 
@@ -55,4 +55,6 @@ T1 y T2 van en un PR; T3 a T5, en otro.
 
 - L1 (2026-12-31): "Preparar las áreas"
 - L2 (2026-12-31): el agente web lleva las áreas; el de VS Code, la pantalla pública y «Mis combates».
-- L3 (2026-12-31): espera a que se integre #174 (tipos de la API) y a que el usuario apruebe la propuesta.
+- L3 (2026-12-31): "Apruebo las áreas". La rama sale de la de #174 (tipos de la API) para no esperar su merge.
+- L4 (2026-12-31): el agente web corre el E2E en la nube, con el backend `dev` sin Docker (SQLite y seed).
+- L5 (2026-12-31): con una API sin áreas (404) la tarjeta no se muestra, así que no rompe la 0.10.
