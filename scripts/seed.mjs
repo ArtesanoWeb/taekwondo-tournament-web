@@ -152,8 +152,12 @@ async function registerGroup(tournament, clubs, group) {
       weight_kg: group.weight - (i % 4) * 0.5,
       club_id: clubs[i % clubs.length].id,
     });
-    const [category] = await get(
+    // One per discipline: the matches are what the site shows.
+    const eligible = await get(
       `/api/v1/athletes/${athlete.id}/eligible-categories?tournament_id=${tournament.id}`,
+    );
+    const category = eligible.find(
+      (candidate) => candidate.discipline !== "poomsae",
     );
     if (category === undefined) {
       throw new Error(`${athlete.name} no encaja en ninguna categoría.`);
