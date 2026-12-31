@@ -28,6 +28,9 @@ const match = (
   winner_name: null,
   next_match_id: null,
   status: "pending",
+  in_combat: false,
+  red_inspected: false,
+  blue_inspected: false,
   round_scores: [],
   ...overrides,
 });

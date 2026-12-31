@@ -30,3 +30,7 @@ export type Gender = Schemas["Gender"];
 export type Grade = Schemas["Grade"];
 export type WeighInStatus = Schemas["WeighInStatus"];
 export type Discipline = Schemas["Discipline"];
+/** Where a pending match is on the event day; `null` once it's over. */
+export type MatchPhase = Schemas["MatchPhase"];
+/** A competition area of a tournament (name and color). */
+export type Area = Schemas["AreaRead"];

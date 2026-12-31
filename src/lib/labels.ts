@@ -58,4 +58,5 @@ export const gradeLabels: Record<Grade, string> = {
 
 export const disciplineLabels: Record<Discipline, string> = {
   sparring: "Combate",
+  poomsae: "Poomsae",
 };
