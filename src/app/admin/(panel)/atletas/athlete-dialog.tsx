@@ -201,10 +201,11 @@ function AthleteDialog({ athlete, clubs, onClose }: AthleteDialogProps) {
           <label className={labelClass}>
             Peso (kg)
             <DigitsInput
+              kind="one-decimal"
               name="weight"
               required
               autoComplete="off"
-              placeholder="38"
+              placeholder="38,5"
               defaultValue={values.weight}
               className={inputClass}
             />
