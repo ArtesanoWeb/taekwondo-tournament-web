@@ -4,6 +4,7 @@
 import type {
   Area,
   Category,
+  CategoryAreaAssignment,
   CategoryStructure,
   Gender,
 } from "@/lib/api/types";
@@ -125,4 +126,37 @@ export function divisionRows(
       }),
     )
     .filter((row) => row.categories.length > 0);
+}
+
+const toId = (value: string): number | null =>
+  /^[1-9]\d*$/.test(value) ? Number(value) : null;
+
+/**
+ * What to send when an area is picked, for one category or for a whole division and gender. `null`
+ * when the form can't be read: a filter with a part missing would move more than what was asked.
+ */
+export function parseAssignment(fields: {
+  /** Empty for «Sin área». */
+  areaId: string;
+  categoryId: string;
+  divisionId: string;
+  gender: string;
+}): CategoryAreaAssignment | null {
+  const area_id = toId(fields.areaId);
+  if (area_id === null && fields.areaId !== "") return null;
+
+  const categoryId = toId(fields.categoryId);
+  if (categoryId !== null) return { area_id, category_ids: [categoryId] };
+
+  const divisionId = toId(fields.divisionId);
+  const { gender } = fields;
+  if (divisionId === null || (gender !== "female" && gender !== "male")) {
+    return null;
+  }
+  return {
+    area_id,
+    age_division_id: divisionId,
+    gender,
+    discipline: "sparring",
+  };
 }

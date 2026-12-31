@@ -9,6 +9,7 @@ import {
   countByArea,
   divisionRows,
   parseArea,
+  parseAssignment,
   queueCategories,
   suggestArea,
 } from "./areas";
@@ -179,5 +180,45 @@ describe("parseArea", () => {
       ok: false,
       error: "Elige un color.",
     });
+  });
+});
+
+describe("parseAssignment", () => {
+  const fields = { areaId: "7", categoryId: "", divisionId: "", gender: "" };
+
+  it("sends one category on its own", () => {
+    expect(parseAssignment({ ...fields, categoryId: "12" })).toEqual({
+      area_id: 7,
+      category_ids: [12],
+    });
+  });
+
+  it("sends a division and gender, only its matches: poomsae has no area", () => {
+    expect(
+      parseAssignment({ ...fields, divisionId: "3", gender: "female" }),
+    ).toEqual({
+      area_id: 7,
+      age_division_id: 3,
+      gender: "female",
+      discipline: "sparring",
+    });
+  });
+
+  it("takes an empty area as none", () => {
+    expect(
+      parseAssignment({ ...fields, areaId: "", categoryId: "12" })?.area_id,
+    ).toBeNull();
+  });
+
+  it("rejects what it can't identify, never a whole tournament by mistake", () => {
+    expect(parseAssignment(fields)).toBeNull();
+    expect(parseAssignment({ ...fields, divisionId: "3" })).toBeNull();
+    expect(parseAssignment({ ...fields, gender: "female" })).toBeNull();
+    expect(
+      parseAssignment({ ...fields, areaId: "several", categoryId: "12" }),
+    ).toBeNull();
+    expect(
+      parseAssignment({ ...fields, divisionId: "3", gender: "x" }),
+    ).toBeNull();
   });
 });
