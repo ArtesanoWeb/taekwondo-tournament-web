@@ -160,7 +160,7 @@ export async function forfeitMatch(
   const result = await adminAttempt(
     api.POST("/api/v1/matches/{match_id}/forfeit", {
       params: { path: { match_id: ids.matchId } },
-      body: { athlete_id: ids.athleteId },
+      body: { athlete_id: ids.athleteId, win_method: "withdrawal" },
     }),
   );
   if (!result.ok) {

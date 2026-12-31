@@ -24,6 +24,9 @@ const tournament = (
   points_bronze: 1,
   points_without_fight: 1,
   points_festival: 7,
+  matches_start_at: null,
+  match_duration_minutes: 10,
+  correction_window_minutes: 30,
 });
 
 describe("sortByMostRecent", () => {
