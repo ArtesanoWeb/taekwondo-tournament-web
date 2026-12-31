@@ -34,3 +34,5 @@ export type Discipline = Schemas["Discipline"];
 export type MatchPhase = Schemas["MatchPhase"];
 /** A competition area of a tournament (name and color). */
 export type Area = Schemas["AreaRead"];
+/** Which categories go to an area: some of them, or all those of a division, gender… */
+export type CategoryAreaAssignment = Schemas["CategoryAreaAssignment"];

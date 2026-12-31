@@ -221,6 +221,40 @@ test.describe("ciclo de un torneo en el admin", () => {
     );
   });
 
+  test("áreas: repartir por división y cambiar una categoría suelta", async ({
+    page,
+  }) => {
+    await page.goto(`/admin/torneos/${tournamentId}/areas`);
+    const division = page.getByRole("combobox", {
+      name: "Área de Cadete · Femenino",
+      exact: true,
+    });
+    const row = page.getByRole("listitem").filter({ has: division });
+    await division.selectOption({ label: "Área 1" });
+    await expect(division).toBeEnabled();
+    await expect(division.locator("option:checked")).toHaveText("Área 1");
+
+    // One category on its own goes to the other area: the division is in several.
+    await row.getByRole("button", { name: /^Ver categorías/ }).click();
+    const single = row
+      .getByRole("combobox", { name: /^Área de Cadete · Femenino · / })
+      .first();
+    await expect(single.locator("option:checked")).toHaveText("Área 1");
+    await single.selectOption({ label: "Área 2" });
+    await expect(division.locator("option:checked")).toHaveText("Varias áreas");
+    await expect(
+      page.getByRole("listitem").filter({
+        has: page.getByRole("heading", { name: "Área 2", exact: true }),
+      }),
+    ).toContainText("1 categoría");
+
+    // It was really saved, and the whole division goes back together.
+    await page.reload();
+    await expect(division.locator("option:checked")).toHaveText("Varias áreas");
+    await division.selectOption({ label: "Área 2" });
+    await expect(division.locator("option:checked")).toHaveText("Área 2");
+  });
+
   test("fijar la fecha límite y abrir las inscripciones", async ({ page }) => {
     await page.goto(`/admin/torneos/${tournamentId}`);
     // Without a deadline the registration can't be opened.
@@ -345,6 +379,28 @@ test.describe("ciclo de un torneo en el admin", () => {
 
     await page.goto(`/admin/categorias/${categoryId}`);
     await expect(page.getByRole("button", { name: /^Anotar: / })).toBeVisible();
+  });
+
+  test("áreas en curso: cambiar pide confirmación", async ({ page }) => {
+    await page.goto(`/admin/torneos/${tournamentId}/areas`);
+    const division = page.getByRole("combobox", {
+      name: "Área de Cadete · Femenino",
+      exact: true,
+    });
+    await expect(division.locator("option:checked")).toHaveText("Área 2");
+    const confirm = page.getByRole("dialog", {
+      name: "¿Pasar Cadete · Femenino a «Área 1»?",
+    });
+
+    await division.selectOption({ label: "Área 1" });
+    await expect(confirm).toContainText("al final de la cola");
+    await confirm.getByRole("button", { name: "Cancelar" }).click();
+    await expect(division.locator("option:checked")).toHaveText("Área 2");
+
+    await division.selectOption({ label: "Área 1" });
+    await confirm.getByRole("button", { name: "Sí, pasar" }).click();
+    await expect(division).toBeEnabled();
+    await expect(division.locator("option:checked")).toHaveText("Área 1");
   });
 
   test("no se presenta y deshacer", async ({ page }) => {

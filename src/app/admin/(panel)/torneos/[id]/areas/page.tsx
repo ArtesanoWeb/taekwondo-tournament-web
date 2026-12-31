@@ -7,12 +7,15 @@ import { ErrorNotice } from "@/components/error-notice";
 import { LoadingNotice } from "@/components/loading-notice";
 import { TitleBar } from "@/components/title-bar";
 import type { Area } from "@/lib/api/types";
-import { countByArea, suggestArea } from "@/lib/areas";
+import { countByArea, divisionRows, suggestArea } from "@/lib/areas";
+import { gradeGroupLabel } from "@/lib/categories";
+import { genderLabels } from "@/lib/labels";
 import { adminAttempt, getAdminApi } from "@/lib/session";
 import { registrantsArePublic } from "@/lib/tournaments";
 
 import { AreaDialogButton } from "./area-dialog";
 import { DeleteAreaForm } from "./delete-area-form";
+import { DivisionAssignment } from "./division-assignment";
 
 export const metadata: Metadata = { title: "Áreas de competición" };
 
@@ -53,21 +56,28 @@ async function Areas({
   const { status } = tournament.data;
   // The same categories the tournament's page counts: the empty ones are of no use once the
   // registration is closed.
-  const categories = await adminAttempt(
-    api.GET("/api/v1/categories", {
-      params: {
-        query: {
-          tournament_id: tournamentId,
-          ...(registrantsArePublic(status) && { has_registrants: true }),
+  const [categories, structure] = await Promise.all([
+    adminAttempt(
+      api.GET("/api/v1/categories", {
+        params: {
+          query: {
+            tournament_id: tournamentId,
+            ...(registrantsArePublic(status) && { has_registrants: true }),
+          },
         },
-      },
-    }),
-  );
+      }),
+    ),
+    adminAttempt(
+      api.GET("/api/v1/tournaments/{tournament_id}/category-structure", path),
+    ),
+  ]);
   if (!categories.ok) return <ErrorNotice message={categories.error.message} />;
+  if (!structure.ok) return <ErrorNotice message={structure.error.message} />;
 
   const { byArea, unassigned } = countByArea(categories.data);
   const finished = status === "finished";
   const started = finished || status === "in_progress";
+  const rows = divisionRows(categories.data, structure.data.age_divisions);
 
   return (
     <>
@@ -114,6 +124,39 @@ async function Areas({
           initial={suggestArea(areas.data)}
           className={`${primaryButtonClass} sm:w-fit`}
         />
+      )}
+      {!finished && areas.data.length > 0 && rows.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-xl font-semibold">Reparto de categorías</h2>
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            {started
+              ? "Cambiar el área mueve los combates pendientes a otra cola."
+              : "Se guarda al elegir un área."}
+          </p>
+          <ul className="flex flex-col gap-3">
+            {rows.map((row) => (
+              <DivisionAssignment
+                key={`${row.division.id}-${row.gender}`}
+                tournamentId={tournamentId}
+                row={{
+                  divisionId: row.division.id,
+                  gender: row.gender,
+                  label: `${row.division.name} · ${genderLabels[row.gender]}`,
+                  area: row.area,
+                  categories: row.categories.map((category) => ({
+                    id: category.id,
+                    label: [gradeGroupLabel(category), category.weight_label]
+                      .filter(Boolean)
+                      .join(" · "),
+                    areaId: category.area_id ?? null,
+                  })),
+                }}
+                areas={areas.data.map(({ id, name }) => ({ id, name }))}
+                started={started}
+              />
+            ))}
+          </ul>
+        </section>
       )}
     </>
   );

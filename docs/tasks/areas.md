@@ -39,9 +39,9 @@
 - [x] T1 (S1): lógica en `src/lib/areas.ts`, test primero: agrupar por división y género, detectar «Varias
       áreas», contar las que no tienen área y dejar fuera Festival y poomsae — 4e2bc71
 - [x] T2 (S1): pantalla y tarjeta de entrada; crear, editar y borrar áreas — fa90c69
-- [ ] T3 (S1): reparto por división de edad y género
-- [ ] T4 (S1): cambiar el área de una categoría suelta
-- [ ] T5: E2E en `e2e/admin.spec.ts` y verificación a 390 y 1280 px
+- [x] T3 (S1): reparto por división de edad y género — e7e0c2f
+- [x] T4 (S1): cambiar el área de una categoría suelta — e7e0c2f
+- [x] T5: E2E en `e2e/admin.spec.ts` y verificación a 390 y 1280 px — e7e0c2f
 
 T1 y T2 van en un PR; T3 a T5, en otro.
 
@@ -58,3 +58,5 @@ T1 y T2 van en un PR; T3 a T5, en otro.
 - L3 (2026-12-31): "Apruebo las áreas". La rama sale de la de #174 (tipos de la API) para no esperar su merge.
 - L4 (2026-12-31): el agente web corre el E2E en la nube, con el backend `dev` sin Docker (SQLite y seed).
 - L5 (2026-12-31): con una API sin áreas (404) la tarjeta no se muestra, así que no rompe la 0.10.
+- L6 (2026-12-31): "Seguir con el reparto". El selector no usa `action` en su formulario: React lo resetea al
+  terminar y volvía a mostrar el área anterior, aunque la nueva ya estuviera guardada. Lo encontró el E2E.
